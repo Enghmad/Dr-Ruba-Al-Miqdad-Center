@@ -281,23 +281,23 @@ export const MedicalCenterApp: React.FC = () => {
 
   const cardClasses = isEmergency
     ? isDark
-      ? 'rounded-2xl border border-rose-500/60 bg-rose-950/35 text-white shadow-md'
-      : 'rounded-2xl border border-rose-500 bg-rose-50 text-black shadow-sm'
+      ? 'rounded-2xl border border-rose-500/60 bg-rose-950/35 text-white shadow-md min-w-0'
+      : 'rounded-2xl border border-rose-500 bg-rose-50 text-black shadow-sm min-w-0'
     : isDark
-    ? 'rounded-2xl border border-[#262626] bg-[#121212] text-white shadow-md'
-    : 'rounded-2xl border border-orange-200 bg-white text-black shadow-xs';
+    ? 'rounded-2xl border border-[#262626] bg-[#121212] text-white shadow-md min-w-0'
+    : 'rounded-2xl border border-orange-200 bg-white text-black shadow-xs min-w-0';
 
   const subCardClasses = isDark
-    ? 'rounded-xl border border-[#262626] bg-[#171717] text-white'
-    : 'rounded-xl border border-orange-200/90 bg-orange-50/75 text-black';
+    ? 'rounded-xl border border-[#262626] bg-[#171717] text-white min-w-0'
+    : 'rounded-xl border border-orange-200/90 bg-orange-50/75 text-black min-w-0';
 
   const inputClasses = isDark
-    ? 'w-full rounded-xl border border-[#262626] bg-[#0a0a0a] px-3.5 py-2 text-xs font-bold text-white placeholder:text-neutral-300 focus:border-orange-400 focus:outline-none transition'
-    : 'w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-black placeholder:text-neutral-600 focus:border-orange-500 focus:outline-none transition';
+    ? 'w-full min-w-0 rounded-xl border border-[#262626] bg-[#0a0a0a] px-3 py-2 text-xs font-bold text-white placeholder:text-neutral-300 focus:border-orange-400 focus:outline-none transition sm:px-3.5'
+    : 'w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-black placeholder:text-neutral-600 focus:border-orange-500 focus:outline-none transition sm:px-3.5';
 
   const compactInputClasses = isDark
-    ? 'w-full rounded-xl border border-[#262626] bg-[#0a0a0a] px-3 py-1.5 text-xs font-bold text-white placeholder:text-neutral-300 focus:border-orange-400 focus:outline-none transition'
-    : 'w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-black placeholder:text-neutral-600 focus:border-orange-500 focus:outline-none transition';
+    ? 'w-full min-w-0 rounded-xl border border-[#262626] bg-[#0a0a0a] px-3 py-1.5 text-xs font-bold text-white placeholder:text-neutral-300 focus:border-orange-400 focus:outline-none transition'
+    : 'w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-black placeholder:text-neutral-600 focus:border-orange-500 focus:outline-none transition';
 
   const orangeBannerStyle: React.CSSProperties = {
     background: 'linear-gradient(90deg, #ea580c 0%, #f97316 52%, #fb923c 100%)',
@@ -338,7 +338,7 @@ export const MedicalCenterApp: React.FC = () => {
   return (
     <div
       dir={isAr ? 'rtl' : 'ltr'}
-      className={`min-h-screen flex flex-col justify-between transition-colors duration-200 ${
+      className={`min-h-screen overflow-x-clip flex flex-col justify-between transition-colors duration-200 ${
         isEmergency
           ? isDark
             ? 'bg-rose-950/40 text-white'
@@ -348,7 +348,7 @@ export const MedicalCenterApp: React.FC = () => {
           : 'bg-slate-100 text-black'
       }`}
     >
-      <div>
+      <div className="min-w-0">
         <AppHeader
           language={language}
           isDark={isDark}
@@ -392,17 +392,17 @@ export const MedicalCenterApp: React.FC = () => {
           }}
         />
 
-        <main className="mx-auto max-w-7xl space-y-4 px-3 py-4 sm:px-6">
+        <main className="mx-auto w-full max-w-7xl min-w-0 space-y-3 px-2.5 py-3 sm:space-y-4 sm:px-6 sm:py-4">
           {emergencyNotice && (
             <div
               style={orangeBannerStyle}
-              className="flex items-center justify-between rounded-xl border border-orange-300 px-4 py-2.5 text-xs font-black text-white"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-300 px-3 py-2.5 text-xs font-black text-white sm:px-4"
             >
-              <span>{emergencyNotice}</span>
+              <span className="min-w-0 wrap-break-word">{emergencyNotice}</span>
               <button
                 type="button"
                 onClick={() => setEmergencyNotice(null)}
-                className="rounded-lg bg-white/20 px-2.5 py-1 text-white hover:bg-white/30 transition"
+                className="shrink-0 rounded-lg bg-white/20 px-3 py-1.5 text-white hover:bg-white/30 transition sm:px-2.5 sm:py-1"
               >
                 {isAr ? 'إخفاء' : 'Dismiss'}
               </button>
@@ -412,20 +412,20 @@ export const MedicalCenterApp: React.FC = () => {
           <section className={`overflow-hidden ${cardClasses}`}>
             <div
               style={orangeBannerStyle}
-              className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5"
+              className="flex flex-col items-start justify-between gap-1.5 px-3.5 py-3 sm:flex-row sm:items-center sm:gap-2 sm:px-5"
             >
-              <div className="flex items-center gap-2.5">
-                <Sparkles className="h-4 w-4 text-white" />
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 shrink-0 text-white" />
                 <h2 className="text-sm font-black text-white">
                   {isAr ? 'التخصصات الطبية المعتمدة' : 'Medical Specialties'}
                 </h2>
               </div>
-              <span className="text-[11px] font-semibold text-orange-50">
+              <span className="text-[11px] font-semibold text-orange-50 wrap-break-word">
                 {activeSpecialty.description[language]}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3 sm:p-5">
+            <div className="grid grid-cols-1 gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-3 sm:gap-3 sm:p-5">
               {(activeViewRole === 'DOCTOR'
                 ? specialties.filter((s) => s.id === activeSpecialty.id)
                 : specialties
@@ -438,21 +438,21 @@ export const MedicalCenterApp: React.FC = () => {
                     disabled={activeViewRole === 'DOCTOR'}
                     onClick={() => setSelectedSpecialtyId(spec.id)}
                     style={isSelected ? orangeBannerStyle : undefined}
-                    className={`rounded-xl border p-3.5 text-start transition-all ${
+                    className={`w-full min-w-0 rounded-xl border p-3 text-start transition-all sm:p-3.5 ${
                       isSelected
                         ? 'border-orange-500 text-white shadow-xs'
                         : `${subCardClasses} hover:border-orange-400`
                     }`}
                   >
                     <div
-                      className={`text-xs font-black sm:text-sm ${
+                      className={`text-xs font-black wrap-break-word sm:text-sm ${
                         isSelected ? 'text-white' : ''
                       }`}
                     >
                       {spec.name[language]}
                     </div>
                     <div
-                      className={`mt-1 text-[11px] font-bold line-clamp-2 ${
+                      className={`mt-1 text-[11px] font-bold wrap-break-word line-clamp-2 ${
                         isSelected
                           ? 'text-orange-50'
                           : isDark
@@ -472,10 +472,10 @@ export const MedicalCenterApp: React.FC = () => {
             <section className={`overflow-hidden ${cardClasses}`}>
               <div
                 style={orangeBannerStyle}
-                className="flex items-center justify-between px-4 py-2.5 sm:px-5"
+                className="flex items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5"
               >
                 <div className="flex items-center gap-2 text-xs font-black text-white">
-                  <BellRing className="h-4 w-4 text-white" />
+                  <BellRing className="h-4 w-4 shrink-0 text-white" />
                   <span>{isAr ? 'إشعارات مباشرة' : 'Live Notifications'}</span>
                 </div>
                 <button
@@ -484,12 +484,12 @@ export const MedicalCenterApp: React.FC = () => {
                     data.setLiveNotifications([]);
                     void data.syncCollection('live_notifications', []);
                   }}
-                  className="text-[11px] font-black text-white underline hover:opacity-85"
+                  className="shrink-0 rounded-md px-1.5 py-1 text-[11px] font-black text-white underline hover:opacity-85"
                 >
                   {isAr ? 'إخفاء الكل' : 'Dismiss All'}
                 </button>
               </div>
-              <div className="space-y-2 p-4">
+              <div className="space-y-2 p-3 sm:p-4">
                 {data.liveNotifications.map((n) => {
                   const rem = Math.max(
                     0,
@@ -502,19 +502,21 @@ export const MedicalCenterApp: React.FC = () => {
                   return (
                     <div
                       key={n.id}
-                      className={`flex items-center justify-between gap-3 p-3 text-xs ${subCardClasses}`}
+                      className={`flex flex-col items-start justify-between gap-2.5 p-3 text-xs sm:flex-row sm:items-center sm:gap-3 ${subCardClasses}`}
                     >
-                      <div>
-                        <div className="font-black">{isAr ? n.titleAr : n.titleEn}</div>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-black wrap-break-word">
+                          {isAr ? n.titleAr : n.titleEn}
+                        </div>
                         <div
-                          className={`mt-0.5 font-semibold ${
+                          className={`mt-0.5 font-semibold wrap-break-word ${
                             isDark ? 'text-white' : 'text-black'
                           }`}
                         >
                           {isAr ? n.bodyAr : n.bodyEn}
                         </div>
                       </div>
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className="flex w-full shrink-0 items-center justify-end gap-2 sm:w-auto">
                         <span
                           className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-black ${
                             isDark
@@ -530,7 +532,7 @@ export const MedicalCenterApp: React.FC = () => {
                           onClick={() =>
                             data.setLiveNotifications((p) => p.filter((x) => x.id !== n.id))
                           }
-                          className={`rounded-lg p-1 transition ${
+                          className={`rounded-lg p-1.5 transition sm:p-1 ${
                             isDark ? 'hover:bg-[#262626]' : 'hover:bg-orange-200/70'
                           }`}
                         >
@@ -1080,35 +1082,35 @@ export const MedicalCenterApp: React.FC = () => {
 
           {activeViewRole === 'PATIENT' && specialtyDoctors.length > 0 && (
             <section className={`overflow-hidden ${cardClasses}`}>
-              <div style={orangeBannerStyle} className="px-4 py-3 sm:px-5">
+              <div style={orangeBannerStyle} className="px-3.5 py-3 sm:px-5">
                 <h2 className="text-sm font-black text-white">
                   {isAr
                     ? `أطباء قسم ${activeSpecialty.name.ar}`
                     : `${activeSpecialty.name.en} Specialists`}
                 </h2>
               </div>
-              <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 sm:p-5">
+              <div className="grid grid-cols-1 gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-3 sm:gap-3 sm:p-5">
                 {specialtyDoctors.map((doc) => (
-                  <div key={doc.id} className={`p-3.5 text-xs ${subCardClasses}`}>
-                    <div className="text-sm font-black">{doc.name[language]}</div>
+                  <div key={doc.id} className={`p-3 text-xs sm:p-3.5 ${subCardClasses}`}>
+                    <div className="text-sm font-black wrap-break-word">{doc.name[language]}</div>
                     <div
-                      className={`mt-0.5 font-black ${
+                      className={`mt-0.5 font-black wrap-break-word ${
                         isDark ? 'text-orange-300' : 'text-orange-600'
                       }`}
                     >
                       {doc.title[language]}
                     </div>
                     <div
-                      className={`mt-2 flex items-center gap-1.5 font-semibold ${
+                      className={`mt-2 flex items-start gap-1.5 font-semibold ${
                         isDark ? 'text-white' : 'text-black'
                       }`}
                     >
                       <Clock
-                        className={`h-3.5 w-3.5 ${
+                        className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
                           isDark ? 'text-orange-300' : 'text-orange-600'
                         }`}
                       />
-                      <span>{data.getDoctorSchedule(doc)}</span>
+                      <span className="wrap-break-word">{data.getDoctorSchedule(doc)}</span>
                     </div>
                     <button
                       type="button"
@@ -1124,9 +1126,9 @@ export const MedicalCenterApp: React.FC = () => {
                         })
                       }
                       style={orangeBtnStyle}
-                      className="mt-3 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-black hover:brightness-105 transition"
+                      className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-black hover:brightness-105 transition sm:w-auto sm:justify-start sm:py-1.5"
                     >
-                      <FileText className="h-3.5 w-3.5" />
+                      <FileText className="h-3.5 w-3.5 shrink-0" />
                       <span>{isAr ? 'عرض الملف التعريفي' : 'View Profile'}</span>
                     </button>
                   </div>
@@ -1184,7 +1186,7 @@ export const MedicalCenterApp: React.FC = () => {
       />
 
       <footer
-        className={`border-t py-3 text-center text-xs font-bold transition-colors ${
+        className={`border-t px-3 py-3 text-center text-xs font-bold wrap-break-word transition-colors sm:px-6 ${
           isDark
             ? 'border-[#262626] bg-[#121212] text-white'
             : 'border-orange-200 bg-white text-black'

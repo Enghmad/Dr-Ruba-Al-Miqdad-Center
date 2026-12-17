@@ -65,6 +65,9 @@
     background-color: var(--mc-bg-page);
     color: var(--mc-text-primary);
     scroll-behavior: smooth;
+    max-width: 100%;
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
     transition: background-color 0.25s ease, color 0.25s ease;
   }
 
@@ -107,18 +110,21 @@ body * {
     border-color: var(--mc-border);
     color: var(--mc-text-primary);
     box-shadow: var(--mc-shadow-card);
+    max-width: 100%;
   }
 
   .mc-subcard {
     background-color: var(--mc-bg-subtle);
     border-color: var(--mc-border-accent);
     color: var(--mc-text-primary);
+    max-width: 100%;
   }
 
   .mc-input {
     background-color: var(--mc-bg-input);
     border-color: var(--mc-border-input);
     color: var(--mc-text-primary);
+    max-width: 100%;
   }
 
   .mc-input:focus {
@@ -157,6 +163,83 @@ body * {
   .dark .clinic-patients-heading,
   [data-theme="dark"] .clinic-patients-heading {
     color: #ffffff;
+  }
+}
+
+/* =========================================================
+   تحسينات التجاوب العامة لشاشات الموبايل والأجهزة اللوحية
+   ========================================================= */
+@media (max-width: 768px) {
+  body {
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .mc-header,
+  .mc-card,
+  .mc-subcard,
+  .mc-notice-light-grad,
+  main,
+  section,
+  header,
+  nav {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .mc-header {
+    padding: 0.75rem !important;
+    border-radius: 0.875rem !important;
+  }
+
+  .mc-card,
+  .mc-subcard {
+    padding: 0.875rem !important;
+    border-radius: 0.875rem !important;
+  }
+
+  h1 {
+    font-size: 1.3rem !important;
+    line-height: 1.35 !important;
+  }
+
+  h2 {
+    font-size: 1.125rem !important;
+    line-height: 1.4 !important;
+  }
+
+  h3 {
+    font-size: 1rem !important;
+    line-height: 1.4 !important;
+  }
+
+  /* جعل الأزرار وحقول الإدخال مريحة للمس على الموبايل */
+  button,
+  [role="button"],
+  a.btn,
+  input,
+  select,
+  textarea {
+    min-height: 42px;
+    max-width: 100%;
+  }
+
+  /* منع الجداول من تمديد عرض الصفحة أفقياً */
+  table {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* منع الصور والوسائط من تجاوز عرض الشاشة */
+  img,
+  svg,
+  video,
+  canvas {
+    max-width: 100%;
+    height: auto;
   }
 }
 
@@ -302,11 +385,10 @@ img[src*="shamcash" i],
   color: #000000 !important;
   border-radius: 0.75rem;
 }
+
 /* =========================================================
    إصلاح صناديق شام كاش والشارات وبطاقة ملف المريض في الوضع الداكن
    ========================================================= */
-
-/* أي صندوق يستخدم خلفيات برتقالية أو مشمشية فاتحة في الوضع الداكن */
 .dark [class*="bg-orange-50"],
 .dark [class*="bg-orange-100"],
 .dark [class*="bg-amber-50"],
@@ -320,7 +402,6 @@ img[src*="shamcash" i],
   color: #ffffff !important;
 }
 
-/* أي شارة أو كبسولة بيضاء داخل شريط برتقالي في الوضع الداكن */
 .dark [class*="bg-orange-"] .bg-white,
 .dark [style*="ea580c"] .bg-white,
 .dark [style*="f97316"] .bg-white,
@@ -331,7 +412,6 @@ img[src*="shamcash" i],
   color: #ffffff !important;
 }
 
-/* ضمان وضوح النصوص داخل صناديق التنبيه والملاحظات في الوضع الداكن */
 .dark [class*="bg-orange-"] p,
 .dark [class*="bg-orange-"] span,
 .dark [class*="bg-orange-"] div,

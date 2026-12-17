@@ -1,11 +1,17 @@
 import { DatabaseSync } from 'node:sqlite';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const dbPath = path.join(__dirname, '..', 'medical_center.db');
+const defaultDbPath = path.join(__dirname, '..', 'medical_center.db');
+const rawDbPath = process.env.SQLITE_DB_PATH?.trim();
+const dbPath = rawDbPath ? path.resolve(rawDbPath) : defaultDbPath;
+
+fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+
 export const db = new DatabaseSync(dbPath);
 
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');

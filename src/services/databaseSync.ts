@@ -1,6 +1,12 @@
-const API_BASE_URL =
+const rawApiUrl =
   (import.meta as unknown as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL ||
   'http://localhost:4000/api';
+
+const normalizedBase = rawApiUrl.trim().replace(/\/+$/, '');
+
+export const API_BASE_URL = normalizedBase.endsWith('/api')
+  ? normalizedBase
+  : `${normalizedBase}/api`;
 
 const STORAGE_PREFIX = 'medical_center_db_sync_v2_';
 

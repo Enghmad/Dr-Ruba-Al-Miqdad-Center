@@ -73,8 +73,10 @@ export const UI_TEXT: Record<Language, UITextBlock> = {
     journeyStages: {
       BOOKED: 'حجز جديد',
       CHECKED_IN: 'في الاستقبال',
-      IN_TREATMENT: 'قيد الفحص والعلاج',
+      TRIAGED: 'تم الفرز التمريضي',
+      IN_CONSULTATION: 'قيد المعاينة والاستشارة',
       TREATMENT_PLAN: 'خطة علاجية نشطة',
+      FOLLOW_UP: 'متابعة دورية',
       RECOVERED: 'شفاء تام',
     },
   },
@@ -128,8 +130,10 @@ export const UI_TEXT: Record<Language, UITextBlock> = {
     journeyStages: {
       BOOKED: 'Booked',
       CHECKED_IN: 'Checked In',
-      IN_TREATMENT: 'In Treatment',
+      TRIAGED: 'Triaged',
+      IN_CONSULTATION: 'In Consultation',
       TREATMENT_PLAN: 'Treatment Plan',
+      FOLLOW_UP: 'Follow Up',
       RECOVERED: 'Recovered',
     },
   },

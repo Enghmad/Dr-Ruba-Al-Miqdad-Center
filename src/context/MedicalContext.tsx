@@ -1,0 +1,996 @@
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import type {
+  Language,
+  UserRole,
+  ClinicalContext,
+  Specialty,
+  Doctor,
+  StaffMember,
+  Patient,
+  FinancialRecord,
+  TreatmentVisit,
+  JourneyStage,
+  VitalSigns,
+  UserAccount,
+  ActiveSession,
+} from '../types/medical';
+import type { NewWalkInPatientInput } from '../components/ReceptionSection';
+import { INITIAL_SPECIALTIES } from '../data/initialData';
+
+const API_BASE_URL =
+  (import.meta as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL ||
+  'http://localhost:4000';
+const PATIENTS_STORAGE_KEY = 'medical_center_patients_v1';
+
+export interface AuditLogEntry {
+  id: string;
+  actor_username: string;
+  actor_role: string;
+  action: string;
+  entity_type: string;
+  entity_id?: string | null;
+  details: string;
+  created_at: string;
+}
+
+function normalizeShift(rawShift: unknown): 'MORNING' | 'EVENING' | 'NIGHT' {
+  const val = String(rawShift || 'MORNING').toUpperCase();
+  if (val === 'EVENING' || val === 'NIGHT' || val === 'MORNING') {
+    return val;
+  }
+  return 'MORNING';
+}
+
+function readStoredPatients(): Patient[] {
+  try {
+    const raw = localStorage.getItem(PATIENTS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function mapServerPatient(raw: any): Patient {
+  return {
+    id: String(raw.id),
+    fullName: raw.fullName ?? raw.full_name ?? '',
+    age: Number(raw.age) || 0,
+    phone: raw.phone ?? '',
+    specialtyId: raw.specialtyId ?? raw.specialty_id ?? 'dentistry',
+    assignedDoctorId: raw.assignedDoctorId ?? raw.assigned_doctor_id ?? undefined,
+    symptoms: raw.symptoms ?? '',
+    priority: raw.priority ?? 'ROUTINE',
+    journeyStage: raw.journeyStage ?? raw.journey_stage ?? 'BOOKED',
+    createdAt: raw.createdAt ?? raw.created_at ?? new Date().toISOString().slice(0, 10),
+    aiTriageSuggestion: raw.aiTriageSuggestion ?? raw.ai_triage_suggestion,
+    vitals: raw.vitals ?? undefined,
+    visits: Array.isArray(raw.visits) ? raw.visits : [],
+  };
+}
+
+export interface MedicalContextType {
+  language: Language;
+  toggleLanguage: () => void;
+  session: ActiveSession | null;
+  hasAdminAccount: boolean;
+  accounts: UserAccount[];
+  auditLogs: AuditLogEntry[];
+  refreshAuditLogs: () => Promise<void>;
+  registerAdminAccount: (data: {
+    username: string;
+    password: string;
+    fullNameAr: string;
+    fullNameEn?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  loginWithAccount: (
+    username: string,
+    password: string,
+    expectedRole?: UserRole
+  ) => Promise<{ ok: boolean; error?: string }>;
+  enterAsPatientGuest: (patientId?: string) => void;
+  logoutToWelcome: () => void;
+  addAccount: (
+    acc: Omit<UserAccount, 'id'> & { specialtyId?: string; staffId?: string | null }
+  ) => Promise<{ ok: boolean; error?: string }>;
+  role: UserRole;
+  doctorSpecialtyId: string | null;
+  clinicalContext: ClinicalContext;
+  setClinicalContext: (ctx: ClinicalContext) => void;
+  selectedSpecialtyId: string;
+  setSelectedSpecialtyId: (id: string) => void;
+  specialties: Specialty[];
+  doctors: Doctor[];
+  staff: StaffMember[];
+  patients: Patient[];
+  financials: FinancialRecord[];
+  addSpecialty: (spec: Omit<Specialty, 'id'>) => void;
+  addDoctor: (doc: Omit<Doctor, 'id'>) => string;
+  addStaff: (member: Omit<StaffMember, 'id'>) => void;
+  addPatientBooking: (data: {
+    fullName: string;
+    age: number;
+    phone: string;
+    specialtyId: string;
+    assignedDoctorId?: string;
+    symptoms: string;
+  }) => Patient;
+  registerWalkInPatient: (input: NewWalkInPatientInput) => Patient;
+  deletePatientRecord: (patientId: string) => void;
+  updatePatientStage: (patientId: string, stage: JourneyStage) => void;
+  updatePatientVitals: (patientId: string, vitals: VitalSigns) => void;
+  addTreatmentVisit: (
+    patientId: string,
+    visit: Omit<TreatmentVisit, 'id' | 'date'>
+  ) => void;
+  addFinancialRecord: (rec: Omit<FinancialRecord, 'id' | 'date'>) => FinancialRecord;
+}
+
+const MedicalContext = createContext<MedicalContextType | undefined>(undefined);
+
+function runSmartTriage(
+  symptomsText: string,
+  specialtyId: string,
+  clinicalContext: ClinicalContext
+): {
+  priority: 'ROUTINE' | 'URGENT' | 'EMERGENCY';
+  suggestedSpecialtyId: string;
+  suggestion: { ar: string; en: string };
+} {
+  const s = symptomsText.toLowerCase();
+
+  const emergencyKeywords = [
+    'صدر',
+    'chest',
+    'تنفس',
+    'breath',
+    'إغماء',
+    'faint',
+    'نزيف',
+    'bleed',
+    'جلطة',
+    'stroke',
+    'تشنج',
+    'seizure',
+    'حروق',
+    'burn',
+    'حادث',
+    'trauma',
+  ];
+
+  const urgentKeywords = [
+    'حمى',
+    'fever',
+    'حرارة',
+    'ألم حاد',
+    'severe pain',
+    'ضرس',
+    'tooth',
+    'صداع',
+    'headache',
+    'دوخة',
+    'dizziness',
+    'قيء',
+    'vomit',
+  ];
+
+  let suggestedSpecialtyId = specialtyId;
+  if (s.includes('قلب') || s.includes('صدر') || s.includes('heart') || s.includes('chest')) {
+    suggestedSpecialtyId = 'cardiology';
+  } else if (
+    s.includes('سن') ||
+    s.includes('ضرس') ||
+    s.includes('لثة') ||
+    s.includes('tooth') ||
+    s.includes('dental')
+  ) {
+    suggestedSpecialtyId = 'dentistry';
+  } else if (
+    s.includes('عصب') ||
+    s.includes('صداع') ||
+    s.includes('neuro') ||
+    s.includes('headache')
+  ) {
+    suggestedSpecialtyId = 'neurology';
+  } else if (
+    s.includes('سكري') ||
+    s.includes('ضغط') ||
+    s.includes('باطن') ||
+    s.includes('diabetes') ||
+    s.includes('internal')
+  ) {
+    suggestedSpecialtyId = 'internal-medicine';
+  } else if (
+    s.includes('بشرة') ||
+    s.includes('جلد') ||
+    s.includes('ليزر') ||
+    s.includes('skin') ||
+    s.includes('cosmetic')
+  ) {
+    suggestedSpecialtyId = 'cosmetic';
+  }
+
+  const isEmergencyKeyword = emergencyKeywords.some((k) => s.includes(k));
+  const isUrgentKeyword = urgentKeywords.some((k) => s.includes(k));
+
+  if (clinicalContext === 'EMERGENCY' || isEmergencyKeyword) {
+    return {
+      priority: 'EMERGENCY',
+      suggestedSpecialtyId,
+      suggestion: {
+        ar: 'تنبيه فرز عالي الخطورة (إسعافي): يُنصح بالتقييم الفوري من التمريض والطبيب المختص وتفعيل المسار الإسعافي.',
+        en: 'High-Priority Emergency Triage: Immediate nursing vitals, physician evaluation, and emergency track recommended.',
+      },
+    };
+  }
+
+  if (isUrgentKeyword) {
+    return {
+      priority: 'URGENT',
+      suggestedSpecialtyId,
+      suggestion: {
+        ar: 'فرز متوسط إلى عاجل: يُوصى بتسجيل المؤشرات الحيوية وإدراج الحالة ضمن الأولوية القريبة.',
+        en: 'Urgent Triage: Vital signs check and priority queue assignment recommended.',
+      },
+    };
+  }
+
+  return {
+    priority: 'ROUTINE',
+    suggestedSpecialtyId,
+    suggestion: {
+      ar: 'فرز روتيني: الحالة مناسبة لحجز موعد منتظم واستكمال الفرز التمريضي والمعاينة.',
+      en: 'Routine Triage: Suitable for scheduled appointment, nursing check, and consultation.',
+    },
+  };
+}
+
+export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [language, setLanguage] = useState<Language>('ar');
+  const [hasAdminAccount, setHasAdminAccount] = useState<boolean>(false);
+  const [accounts, setAccounts] = useState<UserAccount[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [session, setSession] = useState<ActiveSession | null>(null);
+  const [clinicalContext, setClinicalContext] = useState<ClinicalContext>('ROUTINE');
+  const [selectedSpecialtyId, setSelectedSpecialtyId] = useState<string>('dentistry');
+
+  const [specialties, setSpecialties] = useState<Specialty[]>(INITIAL_SPECIALTIES);
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [patients, setPatients] = useState<Patient[]>(() => readStoredPatients());
+  const [financials, setFinancials] = useState<FinancialRecord[]>([]);
+
+  const getActorHeaders = useCallback((): Record<string, string> => {
+    return {
+      'Content-Type': 'application/json',
+      'x-actor-username': session?.username || 'guest',
+      'x-user-role': session?.role || 'PATIENT',
+    };
+  }, [session]);
+
+  const refreshAuditLogs = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/audit-logs?limit=60`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.ok && Array.isArray(data.logs)) {
+        setAuditLogs(data.logs);
+      }
+    } catch {
+      // تجاهل أخطاء الشبكة المؤقتة
+    }
+  }, []);
+
+  const persistPatientsLocal = (nextList: Patient[]) => {
+    try {
+      localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(nextList));
+    } catch {
+      // تجاهل أخطاء التخزين المحلي
+    }
+  };
+
+  const syncPatientCreateToDb = (patient: Patient) => {
+    fetch(`${API_BASE_URL}/api/patients`, {
+      method: 'POST',
+      headers: getActorHeaders(),
+      body: JSON.stringify({
+        ...patient,
+        registeredByUsername: session?.username || 'guest',
+      }),
+    })
+      .then(() => {
+        if (session?.role === 'ADMIN') refreshAuditLogs();
+      })
+      .catch(() => {});
+  };
+
+  const syncPatientUpdateToDb = (patientId: string, patch: Partial<Patient>) => {
+    fetch(`${API_BASE_URL}/api/patients/${encodeURIComponent(patientId)}`, {
+      method: 'PATCH',
+      headers: getActorHeaders(),
+      body: JSON.stringify(patch),
+    })
+      .then(() => {
+        if (session?.role === 'ADMIN') refreshAuditLogs();
+      })
+      .catch(() => {});
+  };
+
+  const syncPatientDeleteToDb = (patientId: string) => {
+    fetch(`${API_BASE_URL}/api/patients/${encodeURIComponent(patientId)}`, {
+      method: 'DELETE',
+      headers: {
+        'x-actor-username': session?.username || 'admin',
+        'x-user-role': session?.role || 'ADMIN',
+      },
+    })
+      .then(() => {
+        if (session?.role === 'ADMIN') refreshAuditLogs();
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    persistPatientsLocal(patients);
+  }, [patients]);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+  }, [language]);
+
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/api/auth/admin-status`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (typeof data?.hasAdmin === 'boolean') {
+          setHasAdminAccount(data.hasAdmin);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!session) return;
+
+    fetch(`${API_BASE_URL}/api/bootstrap`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data?.ok) return;
+
+        if (Array.isArray(data.specialties) && data.specialties.length > 0) {
+          setSpecialties(
+            data.specialties.map((s: any, idx: number) => ({
+              id: s.id,
+              name: { ar: s.name_ar || s.id, en: s.name_en || s.id },
+              description: { ar: s.description_ar || '', en: s.description_en || '' },
+              colorTheme:
+                s.color_theme ||
+                INITIAL_SPECIALTIES[idx % INITIAL_SPECIALTIES.length]?.colorTheme ||
+                'teal',
+              dynamicFields: {
+                ar: Array.isArray(s.dynamic_fields_ar) ? s.dynamic_fields_ar : [],
+                en: Array.isArray(s.dynamic_fields_en) ? s.dynamic_fields_en : [],
+              },
+            }))
+          );
+        }
+
+        if (Array.isArray(data.doctors)) {
+          setDoctors(
+            data.doctors.map((d: any) => ({
+              id: d.id,
+              name: { ar: d.name_ar, en: d.name_en },
+              specialtyId: d.specialty_id,
+              title: { ar: d.title_ar || 'طبيب اختصاصي', en: d.title_en || 'Specialist' },
+              schedule: {
+                ar: d.schedule_ar || 'يومياً (9 ص - 5 م)',
+                en: d.schedule_en || 'Daily (9 AM - 5 PM)',
+              },
+              status:
+                d.status === 'BUSY' || d.status === 'ON_LEAVE' || d.status === 'AVAILABLE'
+                  ? d.status
+                  : 'AVAILABLE',
+            }))
+          );
+        }
+
+        const combinedStaff: StaffMember[] = [];
+        if (Array.isArray(data.receptionists)) {
+          for (const r of data.receptionists) {
+            combinedStaff.push({
+              id: r.id,
+              name: { ar: r.name_ar, en: r.name_en },
+              position: {
+                ar: r.desk_name_ar || 'موظف استقبال',
+                en: r.desk_name_en || 'Receptionist',
+              },
+              department: {
+                ar: r.desk_name_ar || 'الاستقبال والمواعيد',
+                en: r.desk_name_en || 'Reception & Appointments',
+              },
+              phone: r.phone || '—',
+              shift: normalizeShift(r.shift),
+              permissions: {
+                ar: ['حجز المواعيد', 'استقبال المراجعين'],
+                en: ['Appointments', 'Patient Check-In'],
+              },
+            });
+          }
+        }
+        if (Array.isArray(data.nurses)) {
+          for (const n of data.nurses) {
+            combinedStaff.push({
+              id: n.id,
+              name: { ar: n.name_ar, en: n.name_en },
+              position: {
+                ar: n.unit_name_ar || 'ممرض / فرز طبي',
+                en: n.unit_name_en || 'Triage Nurse',
+              },
+              department: {
+                ar: n.unit_name_ar || 'التمريض والفرز',
+                en: n.unit_name_en || 'Nursing & Triage',
+              },
+              phone: n.phone || '—',
+              shift: normalizeShift(n.shift),
+              permissions: {
+                ar: ['تسجيل العلامات الحيوية', 'الفرز الأولي'],
+                en: ['Vital Signs', 'Initial Triage'],
+              },
+            });
+          }
+        }
+        setStaff(combinedStaff);
+
+        if (Array.isArray(data.financials)) {
+          const mappedFin: FinancialRecord[] = data.financials.map((f: any) => ({
+            id: f.id,
+            date: f.date,
+            patientName: f.patient_name,
+            specialtyName: f.specialty_name,
+            type: f.type,
+            amount: Number(f.amount) || 0,
+            status: f.status === 'PENDING' ? 'PENDING' : 'PAID',
+            doctorId: f.doctor_id || undefined,
+            doctorName: f.doctor_name || undefined,
+          }));
+          setFinancials(mappedFin);
+        }
+
+        if (Array.isArray(data.patients)) {
+          const serverPatients = data.patients.map(mapServerPatient);
+          setPatients(serverPatients);
+          persistPatientsLocal(serverPatients);
+        }
+      })
+      .catch(() => {});
+  }, [session]);
+
+  useEffect(() => {
+    if (session?.role !== 'ADMIN') return;
+
+    fetch(`${API_BASE_URL}/api/users`, {
+      headers: {
+        'x-user-role': 'ADMIN',
+      },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.users && Array.isArray(data.users)) {
+          const mapped: UserAccount[] = data.users.map((u: any) => ({
+            id: u.id,
+            username: u.username,
+            password: '',
+            role: u.role,
+            fullName: {
+              ar: u.full_name_ar,
+              en: u.full_name_en,
+            },
+            doctorId: u.doctor_id || undefined,
+            patientId: u.patient_id || undefined,
+          }));
+          setAccounts(mapped);
+        }
+      })
+      .catch(() => {});
+
+    refreshAuditLogs();
+  }, [session, refreshAuditLogs]);
+
+  const role: UserRole = session?.role || 'PATIENT';
+
+  const doctorSpecialtyId: string | null =
+    role === 'DOCTOR'
+      ? (session as any)?.specialtyId ||
+        doctors.find((d) => d.id === session?.doctorId)?.specialtyId ||
+        selectedSpecialtyId
+      : null;
+
+  useEffect(() => {
+    if (role === 'DOCTOR' && doctorSpecialtyId) {
+      setSelectedSpecialtyId(doctorSpecialtyId);
+    }
+  }, [role, doctorSpecialtyId]);
+
+  const toggleLanguage = () => {
+    setLanguage((prev) => (prev === 'ar' ? 'en' : 'ar'));
+  };
+
+  const registerAdminAccount = async (data: {
+    username: string;
+    password: string;
+    fullNameAr: string;
+    fullNameEn?: string;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const cleanUser = data.username.trim().toLowerCase();
+      const res = await fetch(`${API_BASE_URL}/api/auth/register-admin`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: cleanUser,
+          password: data.password,
+          fullNameAr: data.fullNameAr.trim() || cleanUser,
+          fullNameEn:
+            (data.fullNameEn || '').trim() || data.fullNameAr.trim() || cleanUser,
+        }),
+      });
+
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok || !payload?.session) {
+        return {
+          ok: false,
+          error:
+            payload?.message ||
+            payload?.error ||
+            (language === 'ar'
+              ? 'تعذر إنشاء حساب المدير العام.'
+              : 'Failed to create director account.'),
+        };
+      }
+
+      setHasAdminAccount(true);
+      setSession(payload.session);
+      return { ok: true };
+    } catch {
+      return {
+        ok: false,
+        error:
+          language === 'ar'
+            ? 'تعذر الاتصال بخادم قاعدة البيانات (تأكد من تشغيل backend على المنفذ 4000).'
+            : 'Unable to reach database server (ensure backend is running on port 4000).',
+      };
+    }
+  };
+
+  const loginWithAccount = async (
+    username: string,
+    password: string,
+    expectedRole?: UserRole
+  ): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: username.trim().toLowerCase(),
+          password,
+          expectedRole,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || !data?.session) {
+        return {
+          ok: false,
+          error:
+            data?.error ||
+            data?.message ||
+            (language === 'ar'
+              ? 'هذا الحساب غير مخوّل لهذه البوابة أو البيانات غير صحيحة.'
+              : 'Invalid credentials or unauthorized for this portal.'),
+        };
+      }
+
+      const nextSession: ActiveSession = data.session;
+
+      if (expectedRole && nextSession.role !== expectedRole) {
+        return {
+          ok: false,
+          error:
+            language === 'ar'
+              ? `هذا الحساب بصلاحية (${nextSession.role}) ولا يمكنه الدخول من بوابة (${expectedRole}).`
+              : `Account role (${nextSession.role}) cannot sign in through (${expectedRole}) portal.`,
+        };
+      }
+
+      setSession(nextSession);
+
+      const docSpec =
+        (nextSession as any).specialtyId ||
+        doctors.find((d) => d.id === nextSession.doctorId)?.specialtyId;
+      if (nextSession.role === 'DOCTOR' && docSpec) {
+        setSelectedSpecialtyId(docSpec);
+      }
+
+      return { ok: true };
+    } catch {
+      return {
+        ok: false,
+        error:
+          language === 'ar'
+            ? 'تعذر الاتصال بخادم قاعدة البيانات (تأكد من تشغيل backend على المنفذ 4000).'
+            : 'Unable to reach database server (ensure backend is running on port 4000).',
+      };
+    }
+  };
+
+  const enterAsPatientGuest = (patientId?: string) => {
+    setSession({
+      userId: 'guest-patient',
+      username: 'guest',
+      role: 'PATIENT',
+      fullName: {
+        ar: 'ضيفنا الكريم (مريض / زائر)',
+        en: 'Valued Guest (Patient / Visitor)',
+      },
+      patientId: patientId || patients[0]?.id,
+    });
+  };
+
+  const logoutToWelcome = () => {
+    setSession(null);
+  };
+
+  const addAccount = async (
+    acc: Omit<UserAccount, 'id'> & { specialtyId?: string; staffId?: string | null }
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (session?.role !== 'ADMIN') {
+      return { ok: false, error: 'Unauthorized' };
+    }
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/users`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user-role': 'ADMIN',
+          'x-actor-username': session?.username || 'admin',
+        },
+        body: JSON.stringify({
+          username: acc.username.trim().toLowerCase(),
+          password: acc.password,
+          role: acc.role,
+          fullName: {
+            ar: acc.fullName.ar,
+            en: acc.fullName.en,
+          },
+          specialtyId: acc.specialtyId || null,
+          doctorId: acc.doctorId || null,
+          staffId: acc.staffId || null,
+          patientId: acc.patientId || null,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      const createdPayload = data?.account || data?.user;
+
+      if (!res.ok || !createdPayload) {
+        return {
+          ok: false,
+          error:
+            data?.error ||
+            data?.message ||
+            (language === 'ar'
+              ? 'تعذر إنشاء الحساب (قد يكون اسم المستخدم مستخدماً مسبقاً).'
+              : 'Failed to create account (username may already exist).'),
+        };
+      }
+
+      const createdUser: UserAccount = {
+        id: createdPayload.id,
+        username: createdPayload.username,
+        password: '',
+        role: createdPayload.role,
+        fullName: createdPayload.fullName || acc.fullName,
+        doctorId: createdPayload.doctorId,
+        patientId: createdPayload.patientId,
+      };
+
+      setAccounts((prev) => [createdUser, ...prev]);
+      refreshAuditLogs();
+      return { ok: true };
+    } catch {
+      return {
+        ok: false,
+        error:
+          language === 'ar'
+            ? 'تعذر الاتصال بخادم قاعدة البيانات أثناء حفظ الحساب.'
+            : 'Failed to connect to database server while saving account.',
+      };
+    }
+  };
+
+  const addSpecialty = (spec: Omit<Specialty, 'id'>) => {
+    if (session?.role !== 'ADMIN') return;
+    const id = `${spec.name.en.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`;
+    setSpecialties((prev) => [...prev, { ...spec, id }]);
+  };
+
+  const addDoctor = (doc: Omit<Doctor, 'id'>): string => {
+    const newId = `d-${Date.now()}`;
+    if (session?.role !== 'ADMIN') return newId;
+    setDoctors((prev) => [...prev, { ...doc, id: newId }]);
+    return newId;
+  };
+
+  const addStaff = (member: Omit<StaffMember, 'id'>) => {
+    if (session?.role !== 'ADMIN') return;
+    setStaff((prev) => [...prev, { ...member, id: `st-${Date.now()}` }]);
+  };
+
+  const addPatientBooking = (data: {
+    fullName: string;
+    age: number;
+    phone: string;
+    specialtyId: string;
+    assignedDoctorId?: string;
+    symptoms: string;
+  }): Patient => {
+    const triage = runSmartTriage(data.symptoms, data.specialtyId, clinicalContext);
+    const defaultDoc =
+      data.assignedDoctorId ||
+      doctors.find((d) => d.specialtyId === triage.suggestedSpecialtyId)?.id ||
+      doctors[0]?.id;
+
+    const newPatient: Patient = {
+      id: `p-${Date.now()}`,
+      fullName: data.fullName,
+      age: data.age,
+      phone: data.phone,
+      specialtyId: triage.suggestedSpecialtyId,
+      assignedDoctorId: defaultDoc,
+      symptoms: data.symptoms,
+      priority: triage.priority,
+      journeyStage: 'BOOKED',
+      createdAt: new Date().toISOString().slice(0, 10),
+      aiTriageSuggestion: triage.suggestion,
+      visits: [],
+    };
+
+    setPatients((prev) => {
+      const next = [newPatient, ...prev];
+      persistPatientsLocal(next);
+      return next;
+    });
+
+    const isReceptionistOrAdmin =
+      session?.role === 'RECEPTIONIST' || session?.role === 'ADMIN';
+    const isGuestOrPatient =
+      !session || session.userId === 'guest-patient' || session.role === 'PATIENT';
+
+    if (isReceptionistOrAdmin || isGuestOrPatient) {
+      syncPatientCreateToDb(newPatient);
+    }
+
+    if (triage.priority === 'EMERGENCY') {
+      setClinicalContext('EMERGENCY');
+    }
+    return newPatient;
+  };
+
+  const registerWalkInPatient = (input: NewWalkInPatientInput): Patient => {
+    const triage = runSmartTriage(input.symptoms, input.specialtyId, clinicalContext);
+    const defaultDoc =
+      doctors.find((d) => d.specialtyId === triage.suggestedSpecialtyId)?.id ||
+      doctors[0]?.id;
+
+    const newPatient: Patient = {
+      id: `p-${Date.now()}`,
+      fullName: input.fullName,
+      age: input.age,
+      phone: input.phone,
+      specialtyId: triage.suggestedSpecialtyId,
+      assignedDoctorId: defaultDoc,
+      symptoms: input.symptoms,
+      priority: triage.priority,
+      journeyStage: input.journeyStage,
+      createdAt: new Date().toISOString().slice(0, 10),
+      aiTriageSuggestion: triage.suggestion,
+      visits: [],
+    };
+
+    setPatients((prev) => {
+      const next = [newPatient, ...prev];
+      persistPatientsLocal(next);
+      return next;
+    });
+
+    const isReceptionistOrAdmin =
+      session?.role === 'RECEPTIONIST' || session?.role === 'ADMIN';
+    const isGuestOrPatient =
+      !session || session.userId === 'guest-patient' || session.role === 'PATIENT';
+    const depositPaid = Boolean(input.depositConfirmed);
+
+    if (isReceptionistOrAdmin || (isGuestOrPatient && depositPaid)) {
+      syncPatientCreateToDb(newPatient);
+    }
+
+    if (triage.priority === 'EMERGENCY') {
+      setClinicalContext('EMERGENCY');
+    }
+    return newPatient;
+  };
+
+  const deletePatientRecord = (patientId: string) => {
+    setPatients((prev) => {
+      const next = prev.filter((p) => p.id !== patientId);
+      persistPatientsLocal(next);
+      return next;
+    });
+    syncPatientDeleteToDb(patientId);
+  };
+
+  const updatePatientStage = (patientId: string, stage: JourneyStage) => {
+    if (!session) return;
+    if (session.role !== 'RECEPTIONIST' && session.role !== 'DOCTOR' && session.role !== 'ADMIN') {
+      return;
+    }
+    setPatients((prev) => {
+      const next = prev.map((p) => (p.id === patientId ? { ...p, journeyStage: stage } : p));
+      persistPatientsLocal(next);
+      return next;
+    });
+    syncPatientUpdateToDb(patientId, { journeyStage: stage });
+  };
+
+  const updatePatientVitals = (patientId: string, vitals: VitalSigns) => {
+    if (!session) return;
+    if (session.role !== 'NURSE' && session.role !== 'ADMIN') return;
+    const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    let updatedVitalsPayload: VitalSigns | undefined;
+    let updatedStage: JourneyStage | undefined;
+
+    setPatients((prev) => {
+      const next = prev.map((p) => {
+        if (p.id !== patientId) return p;
+        const mergedVitals: VitalSigns = { ...p.vitals, ...vitals, updatedAt: timestamp };
+        const nextStage: JourneyStage = p.journeyStage === 'BOOKED' ? 'CHECKED_IN' : p.journeyStage;
+        updatedVitalsPayload = mergedVitals;
+        updatedStage = nextStage;
+        return {
+          ...p,
+          vitals: mergedVitals,
+          journeyStage: nextStage,
+        };
+      });
+      persistPatientsLocal(next);
+      return next;
+    });
+
+    if (updatedVitalsPayload) {
+      syncPatientUpdateToDb(patientId, {
+        vitals: updatedVitalsPayload,
+        ...(updatedStage ? { journeyStage: updatedStage } : {}),
+      });
+    }
+  };
+
+  const addTreatmentVisit = (
+    patientId: string,
+    visit: Omit<TreatmentVisit, 'id' | 'date'>
+  ) => {
+    if (!session) return;
+    if (session.role !== 'DOCTOR' && session.role !== 'ADMIN') return;
+
+    const newVisit: TreatmentVisit = {
+      ...visit,
+      id: `v-${Date.now()}`,
+      date: new Date().toISOString().slice(0, 10),
+    };
+
+    let nextVisitsList: TreatmentVisit[] = [newVisit];
+    setPatients((prev) => {
+      const next = prev.map((p) => {
+        if (p.id !== patientId) return p;
+        nextVisitsList = [...p.visits, newVisit];
+        return {
+          ...p,
+          journeyStage: 'TREATMENT_PLAN' as JourneyStage,
+          visits: nextVisitsList,
+        };
+      });
+      persistPatientsLocal(next);
+      return next;
+    });
+
+    syncPatientUpdateToDb(patientId, {
+      journeyStage: 'TREATMENT_PLAN',
+      visits: nextVisitsList,
+    });
+  };
+
+  const addFinancialRecord = (rec: Omit<FinancialRecord, 'id' | 'date'>): FinancialRecord => {
+    const newRecord: FinancialRecord = {
+      ...rec,
+      id: `f-${Date.now()}`,
+      date: new Date().toISOString().slice(0, 10),
+    };
+
+    if (session?.role === 'ADMIN' || session?.role === 'RECEPTIONIST') {
+      setFinancials((prev) => [newRecord, ...prev]);
+
+      fetch(`${API_BASE_URL}/api/financials`, {
+        method: 'POST',
+        headers: getActorHeaders(),
+        body: JSON.stringify({
+          id: newRecord.id,
+          date: newRecord.date,
+          patientName: newRecord.patientName,
+          specialtyName: newRecord.specialtyName,
+          type: newRecord.type,
+          amount: newRecord.amount,
+          status: newRecord.status,
+          doctorId: newRecord.doctorId || null,
+          doctorName: newRecord.doctorName || null,
+        }),
+      })
+        .then(() => {
+          if (session?.role === 'ADMIN') refreshAuditLogs();
+        })
+        .catch(() => {});
+    }
+
+    return newRecord;
+  };
+
+  return (
+    <MedicalContext.Provider
+      value={{
+        language,
+        toggleLanguage,
+        session,
+        hasAdminAccount,
+        accounts,
+        auditLogs,
+        refreshAuditLogs,
+        registerAdminAccount,
+        loginWithAccount,
+        enterAsPatientGuest,
+        logoutToWelcome,
+        addAccount,
+        role,
+        doctorSpecialtyId,
+        clinicalContext,
+        setClinicalContext,
+        selectedSpecialtyId,
+        setSelectedSpecialtyId,
+        specialties,
+        doctors,
+        staff,
+        patients,
+        financials,
+        addSpecialty,
+        addDoctor,
+        addStaff,
+        addPatientBooking,
+        registerWalkInPatient,
+        deletePatientRecord,
+        updatePatientStage,
+        updatePatientVitals,
+        addTreatmentVisit,
+        addFinancialRecord,
+      }}
+    >
+      {children}
+    </MedicalContext.Provider>
+  );
+};
+
+export const useMedical = (): MedicalContextType => {
+  const ctx = useContext(MedicalContext);
+  if (!ctx) throw new Error('useMedical must be used inside MedicalProvider');
+  return ctx;
+};

@@ -1,0 +1,833 @@
+import React from 'react';
+import {
+  Stethoscope,
+  Calendar,
+  Download,
+  Route,
+  PlusCircle,
+  CheckCircle2,
+  Wallet,
+  TrendingUp,
+  TrendingDown,
+  DollarSign,
+  Save,
+  Edit3,
+} from 'lucide-react';
+import type { Patient } from '../types/medical';
+
+export interface DoctorCustomFieldEntry {
+  id: string;
+  patientId: string;
+  patientName: string;
+  doctorName: string;
+  date: string;
+  customTitle: string;
+  customValue: string;
+}
+
+export interface DoctorFinancialEntryItem {
+  id?: string;
+  date?: string;
+  patientName: string;
+  specialtyName: string;
+  type: string;
+  amount: number;
+  status?: string;
+  doctorId?: string;
+  doctorName?: string;
+}
+
+export interface DoctorFinancialSummaryData {
+  entries: DoctorFinancialEntryItem[];
+  income: number;
+  costs: number;
+  net: number;
+}
+
+export interface DoctorSectionProps {
+  language: 'ar' | 'en';
+  isDark?: boolean;
+  cardClasses: string;
+  subCardClasses: string;
+  inputClasses: string;
+  compactInputClasses: string;
+  currencyLabel: (curr: 'SYP' | 'USD') => string;
+  reportMonth: string;
+  onChangeReportMonth: (val: string) => void;
+  onDownloadDoctorMonthlyReport: () => void;
+  doctorPatients: Patient[];
+  activePatientId: string;
+  onChangeActivePatientId: (id: string) => void;
+  stageLabels: Record<Patient['journeyStage'], { ar: string; en: string }>;
+  onSelectPatientReport: (patientId: string) => void;
+  getSessionsCount: (patient: Patient) => number;
+  visualMarker: string;
+  onChangeVisualMarker: (val: string) => void;
+  diagnosis: string;
+  onChangeDiagnosis: (val: string) => void;
+  healthStatusInput: string;
+  onChangeHealthStatusInput: (val: string) => void;
+  medicationsInput: string;
+  onChangeMedicationsInput: (val: string) => void;
+  visitNotes: string;
+  onChangeVisitNotes: (val: string) => void;
+  docExtraFieldTitle: string;
+  onChangeDocExtraFieldTitle: (val: string) => void;
+  docExtraFieldValue: string;
+  onChangeDocExtraFieldValue: (val: string) => void;
+  onAddDoctorCustomField: () => void;
+  doctorCustomEntries: DoctorCustomFieldEntry[];
+  onAddVisit: (e: React.FormEvent) => void;
+  selectedPatient?: Patient;
+  doctorDisplayName: string;
+  doctorPortalSummary: DoctorFinancialSummaryData;
+  docFinAmount: string;
+  onChangeDocFinAmount: (val: string) => void;
+  docFinStatement: string;
+  onChangeDocFinStatement: (val: string) => void;
+  docFinDate: string;
+  onChangeDocFinDate: (val: string) => void;
+  docFinCurrency: 'SYP' | 'USD';
+  onChangeDocFinCurrency: (curr: 'SYP' | 'USD') => void;
+  docFinType: 'CONSULTATION_INCOME' | 'PROCEDURE_INCOME' | 'OPERATIONAL_EXPENSE';
+  onChangeDocFinType: (
+    val: 'CONSULTATION_INCOME' | 'PROCEDURE_INCOME' | 'OPERATIONAL_EXPENSE'
+  ) => void;
+  onDoctorAddFinancial: (e: React.FormEvent) => void;
+  isShamCashOrSypRecord: (entry: DoctorFinancialEntryItem) => boolean;
+  editingFinId: string | null;
+  editFinStatement: string;
+  onChangeEditFinStatement: (val: string) => void;
+  editFinAmount: string;
+  onChangeEditFinAmount: (val: string) => void;
+  editFinDate: string;
+  onChangeEditFinDate: (val: string) => void;
+  onStartEditingFinancial: (entry: DoctorFinancialEntryItem) => void;
+  onSaveEditingFinancial: (entryId: string) => void;
+  onCancelEditingFinancial: () => void;
+}
+
+const primaryBtnStyle: React.CSSProperties = {
+  background: 'linear-gradient(90deg, #ea580c 0%, #f97316 55%, #fb923c 100%)',
+  color: '#ffffff',
+};
+
+const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <div>
+    <label className="mb-1 block text-xs font-black">{label}</label>
+    {children}
+  </div>
+);
+
+const SummaryBox: React.FC<{
+  title: string;
+  value: string | number;
+  tone: 'income' | 'expense' | 'net';
+  isDark: boolean;
+  icon: React.ReactNode;
+}> = ({ title, value, tone, isDark, icon }) => {
+  const boxClasses =
+    tone === 'expense'
+      ? isDark
+        ? 'border-rose-500/35 bg-rose-950/35 text-rose-200'
+        : 'border-rose-300 bg-rose-50/90 text-rose-950'
+      : tone === 'net'
+      ? isDark
+        ? 'border-orange-400/45 bg-orange-500/15 text-orange-200'
+        : 'border-orange-300 bg-orange-100/80 text-orange-950'
+      : isDark
+      ? 'border-slate-700 bg-slate-900/85 text-slate-100'
+      : 'border-orange-200 bg-white text-slate-950';
+
+  const valueClasses =
+    tone === 'expense'
+      ? isDark
+        ? 'text-rose-300'
+        : 'text-rose-800'
+      : isDark
+      ? 'text-orange-300'
+      : 'text-orange-700';
+
+  return (
+    <div className={`rounded-xl border p-3.5 transition ${boxClasses}`}>
+      <div className="flex items-center justify-between text-xs font-black">
+        <span>{title}</span>
+        {icon}
+      </div>
+      <div className={`mt-1 text-base font-black tracking-tight sm:text-lg ${valueClasses}`}>
+        {value}
+      </div>
+    </div>
+  );
+};
+
+export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
+  const {
+    language,
+    isDark,
+    cardClasses,
+    subCardClasses,
+    inputClasses,
+    compactInputClasses,
+    currencyLabel,
+    reportMonth,
+    onChangeReportMonth,
+    onDownloadDoctorMonthlyReport,
+    doctorPatients,
+    activePatientId,
+    onChangeActivePatientId,
+    stageLabels,
+    onSelectPatientReport,
+    getSessionsCount,
+    visualMarker,
+    onChangeVisualMarker,
+    diagnosis,
+    onChangeDiagnosis,
+    healthStatusInput,
+    onChangeHealthStatusInput,
+    medicationsInput,
+    onChangeMedicationsInput,
+    visitNotes,
+    onChangeVisitNotes,
+    docExtraFieldTitle,
+    onChangeDocExtraFieldTitle,
+    docExtraFieldValue,
+    onChangeDocExtraFieldValue,
+    onAddDoctorCustomField,
+    doctorCustomEntries,
+    onAddVisit,
+    selectedPatient,
+    doctorDisplayName,
+    doctorPortalSummary,
+    docFinAmount,
+    onChangeDocFinAmount,
+    docFinStatement,
+    onChangeDocFinStatement,
+    docFinDate,
+    onChangeDocFinDate,
+    docFinCurrency,
+    onChangeDocFinCurrency,
+    docFinType,
+    onChangeDocFinType,
+    onDoctorAddFinancial,
+    isShamCashOrSypRecord,
+    editingFinId,
+    editFinStatement,
+    onChangeEditFinStatement,
+    editFinAmount,
+    onChangeEditFinAmount,
+    editFinDate,
+    onChangeEditFinDate,
+    onStartEditingFinancial,
+    onSaveEditingFinancial,
+    onCancelEditingFinancial,
+  } = props;
+
+  const isAr = language === 'ar';
+  const darkModeActive =
+    typeof isDark === 'boolean'
+      ? isDark
+      : cardClasses.includes('bg-slate-900') ||
+        cardClasses.includes('dark') ||
+        subCardClasses.includes('bg-slate-800');
+
+  const bannerStyle: React.CSSProperties = darkModeActive
+    ? {
+        background: 'linear-gradient(90deg, #172036 0%, #241812 55%, #3a1d0f 100%)',
+        color: '#f8fafc',
+      }
+    : {
+        background: 'linear-gradient(90deg, #ea580c 0%, #f97316 52%, #fb923c 100%)',
+        color: '#ffffff',
+      };
+
+  return (
+    <section className={`overflow-hidden ${cardClasses}`}>
+      <div
+        style={bannerStyle}
+        className={`flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-6 ${
+          darkModeActive ? 'border-orange-400/30' : 'border-orange-300/60'
+        }`}
+      >
+        <div className="flex items-center gap-3">
+          <span
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+              darkModeActive
+                ? 'border-orange-400/35 bg-orange-500/15 text-orange-300'
+                : 'border-white/35 bg-white/15 text-white'
+            }`}
+          >
+            <Stethoscope className="h-4 w-4" />
+          </span>
+          <div>
+            <h2 className="text-sm font-black tracking-tight text-white sm:text-base">
+              {isAr
+                ? 'بوابة الطبيب والمعاينات والخطط العلاجية'
+                : 'Doctor Consultations & Treatment Plans'}
+            </h2>
+            <p
+              className={`mt-0.5 text-[11px] font-semibold ${
+                darkModeActive ? 'text-slate-300' : 'text-orange-50'
+              }`}
+            >
+              {isAr
+                ? 'توثيق التشخيص والحالة الصحية والدواء وتقارير رحلة المريض'
+                : 'Document diagnosis, health status, medication & patient journey reports'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs ${
+              darkModeActive
+                ? 'border-slate-700 bg-slate-950/80 text-slate-100'
+                : 'border-white/40 bg-white/15 text-white'
+            }`}
+          >
+            <Calendar className="h-3.5 w-3.5" />
+            <input
+              type="month"
+              value={reportMonth}
+              onChange={(e) => onChangeReportMonth(e.target.value)}
+              className="bg-transparent text-xs font-bold text-current focus:outline-none"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={onDownloadDoctorMonthlyReport}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-black transition hover:brightness-105 ${
+              darkModeActive
+                ? 'border border-orange-400/40 bg-slate-900 text-orange-200 hover:bg-slate-800'
+                : 'bg-white text-orange-900 shadow-2xs hover:bg-orange-50'
+            }`}
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>
+              {isAr ? 'تحميل التقرير الشهري (PDF)' : 'Download Monthly Report (PDF)'}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div className="p-4 sm:p-6">
+        {doctorPatients.length > 0 && (
+          <div className={`mb-5 p-4 ${subCardClasses}`}>
+            <div
+              className={`clinic-patients-heading mb-2.5 text-xs font-black ${
+                darkModeActive ? 'text-white' : 'text-slate-950'
+              }`}
+            >
+              {isAr
+                ? 'مرضى العيادة (اضغط على اسم المريض لعرض كامل رحلته):'
+                : 'Clinic Patients (Click a patient name to view full journey):'}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {doctorPatients.map((pt) => {
+                const isSelected = pt.id === activePatientId;
+                return (
+                  <button
+                    key={pt.id}
+                    type="button"
+                    onClick={() => {
+                      onChangeActivePatientId(pt.id);
+                      onSelectPatientReport(pt.id);
+                    }}
+                    style={isSelected ? primaryBtnStyle : undefined}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-black transition ${
+                      isSelected
+                        ? 'border-orange-500 text-white shadow-xs'
+                        : darkModeActive
+                        ? 'border-slate-700 bg-slate-900/80 text-slate-100 hover:border-orange-400/50 hover:bg-slate-800'
+                        : 'border-orange-200 bg-white text-slate-900 hover:border-orange-400 hover:bg-orange-50'
+                    }`}
+                  >
+                    <Route
+                      className={`h-3.5 w-3.5 ${
+                        isSelected
+                          ? 'text-white'
+                          : darkModeActive
+                          ? 'text-orange-300'
+                          : 'text-orange-600'
+                      }`}
+                    />
+                    <span>{pt.fullName}</span>
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
+                        isSelected
+                          ? 'bg-white/20 text-white'
+                          : darkModeActive
+                          ? 'bg-slate-800 text-orange-200'
+                          : 'bg-orange-100 text-orange-900'
+                      }`}
+                    >
+                      {stageLabels[pt.journeyStage][language]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {doctorPatients.length > 0 ? (
+          <form onSubmit={onAddVisit} className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label={isAr ? 'اختيار المراجع' : 'Select Patient'}>
+                <select
+                  value={activePatientId}
+                  onChange={(e) => onChangeActivePatientId(e.target.value)}
+                  className={inputClasses}
+                >
+                  {doctorPatients.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.fullName} ({stageLabels[p.journeyStage][language]})
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={isAr ? 'مؤشر أو علامة سريرية' : 'Clinical Marker'}>
+                <input
+                  type="text"
+                  value={visualMarker}
+                  onChange={(e) => onChangeVisualMarker(e.target.value)}
+                  placeholder={isAr ? 'مثال: متابعة أسبوعية' : 'e.g. Weekly follow-up'}
+                  className={inputClasses}
+                />
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <Field label={isAr ? 'التشخيص الطبي' : 'Diagnosis'}>
+                <input
+                  type="text"
+                  required
+                  value={diagnosis}
+                  onChange={(e) => onChangeDiagnosis(e.target.value)}
+                  placeholder={isAr ? 'أدخل التشخيص الطبي...' : 'Enter diagnosis...'}
+                  className={inputClasses}
+                />
+              </Field>
+              <Field label={isAr ? 'الحالة الصحية الحالية' : 'Current Health Status'}>
+                <input
+                  type="text"
+                  value={healthStatusInput}
+                  onChange={(e) => onChangeHealthStatusInput(e.target.value)}
+                  placeholder={
+                    isAr ? 'مثال: تحسن ملحوظ / مستقرة' : 'e.g. Improving / Stable'
+                  }
+                  className={inputClasses}
+                />
+              </Field>
+              <Field label={isAr ? 'الدواء الموصوف للمريض' : 'Prescribed Medication'}>
+                <input
+                  type="text"
+                  value={medicationsInput}
+                  onChange={(e) => onChangeMedicationsInput(e.target.value)}
+                  placeholder={
+                    isAr ? 'مثال: أموكسيسيلين 500 ملغ' : 'e.g. Amoxicillin 500mg'
+                  }
+                  className={inputClasses}
+                />
+              </Field>
+            </div>
+
+            <Field label={isAr ? 'الخطة العلاجية والملاحظات' : 'Treatment Plan & Notes'}>
+              <textarea
+                rows={2}
+                value={visitNotes}
+                onChange={(e) => onChangeVisitNotes(e.target.value)}
+                placeholder={
+                  isAr
+                    ? 'اكتب التوصيات أو موعد الجلسة القادمة...'
+                    : 'Write recommendations or next session...'
+                }
+                className={inputClasses}
+              />
+            </Field>
+
+            <div className={`space-y-3 p-4 ${subCardClasses}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span
+                  className={`text-xs font-black ${
+                    darkModeActive ? 'text-orange-300' : 'text-orange-700'
+                  }`}
+                >
+                  {isAr
+                    ? 'حقول إضافية للطبيب المختص (اختياري)'
+                    : 'Additional Specialist Fields (Optional)'}
+                </span>
+                <button
+                  type="button"
+                  onClick={onAddDoctorCustomField}
+                  style={primaryBtnStyle}
+                  className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[11px] font-black hover:brightness-105 transition"
+                >
+                  <PlusCircle className="h-3.5 w-3.5" />
+                  <span>{isAr ? 'إضافة بند' : 'Add Field'}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <input
+                  type="text"
+                  value={docExtraFieldTitle}
+                  onChange={(e) => onChangeDocExtraFieldTitle(e.target.value)}
+                  placeholder={
+                    isAr ? 'عنوان البند (تحاليل / صورة شعاعية)' : 'Field title (Labs / X-Ray)'
+                  }
+                  className={compactInputClasses}
+                />
+                <input
+                  type="text"
+                  value={docExtraFieldValue}
+                  onChange={(e) => onChangeDocExtraFieldValue(e.target.value)}
+                  placeholder={isAr ? 'أدخل التفاصيل هنا...' : 'Enter custom details...'}
+                  className={compactInputClasses}
+                />
+              </div>
+
+              {doctorCustomEntries.length > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  {doctorCustomEntries.map((item) => (
+                    <div
+                      key={item.id}
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-[11px] ${
+                        darkModeActive
+                          ? 'border-slate-700 bg-slate-900/80 text-slate-100'
+                          : 'border-orange-200 bg-white text-slate-900'
+                      }`}
+                    >
+                      <div>
+                        <strong
+                          className={darkModeActive ? 'text-orange-300' : 'text-orange-700'}
+                        >
+                          {item.customTitle}:
+                        </strong>{' '}
+                        <span>{item.customValue}</span>
+                        <span className="mx-1.5 opacity-50">•</span>
+                        <span
+                          className={`font-semibold ${
+                            darkModeActive ? 'text-slate-300' : 'text-slate-700'
+                          }`}
+                        >
+                          {item.patientName}
+                        </span>
+                      </div>
+                      <span
+                        className={darkModeActive ? 'text-slate-400' : 'text-slate-500'}
+                      >
+                        {item.date}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <button
+                type="submit"
+                style={primaryBtnStyle}
+                className="inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-xs font-black text-white shadow-xs hover:brightness-105 active:scale-[0.99] transition"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                <span>
+                  {isAr
+                    ? 'حفظ المعاينة والحالة والدواء'
+                    : 'Save Consultation, Status & Medication'}
+                </span>
+              </button>
+
+              {selectedPatient && (
+                <div className="flex flex-wrap items-center gap-3 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => onSelectPatientReport(selectedPatient.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-black transition ${
+                      darkModeActive
+                        ? 'border-orange-400/40 bg-orange-500/15 text-orange-200 hover:bg-orange-500/25'
+                        : 'border-orange-300 bg-orange-50 text-orange-900 hover:bg-orange-100'
+                    }`}
+                  >
+                    <Route className="h-3.5 w-3.5" />
+                    <span>
+                      {isAr
+                        ? `عرض تقرير رحلة (${selectedPatient.fullName})`
+                        : `Journey Report (${selectedPatient.fullName})`}
+                    </span>
+                  </button>
+                  <span
+                    className={`font-bold ${
+                      darkModeActive ? 'text-slate-300' : 'text-slate-700'
+                    }`}
+                  >
+                    {isAr ? 'عدد الجلسات:' : 'Sessions:'}{' '}
+                    <strong className={darkModeActive ? 'text-white' : 'text-slate-950'}>
+                      {getSessionsCount(selectedPatient)}
+                    </strong>
+                  </span>
+                </div>
+              )}
+            </div>
+          </form>
+        ) : (
+          <p
+            className={`text-xs font-bold ${
+              darkModeActive ? 'text-slate-300' : 'text-slate-700'
+            }`}
+          >
+            {isAr
+              ? 'لا توجد حالات مسندة حالياً في هذا القسم.'
+              : 'No patients currently assigned in this view.'}
+          </p>
+        )}
+
+        <div className={`mt-6 space-y-4 p-4 sm:p-5 ${subCardClasses}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Wallet
+                className={`h-4 w-4 ${
+                  darkModeActive ? 'text-orange-300' : 'text-orange-600'
+                }`}
+              />
+              <h3 className="text-sm font-black">
+                {isAr
+                  ? `القائمة المالية للطبيب (${doctorDisplayName}) — مرتبطة بقوائم الإدارة`
+                  : `Doctor Financial Ledger (${doctorDisplayName}) — Synced with Admin`}
+              </h3>
+            </div>
+            <span
+              className={`rounded-lg border px-2.5 py-0.5 text-[11px] font-black ${
+                darkModeActive
+                  ? 'border-orange-400/35 bg-orange-500/15 text-orange-200'
+                  : 'border-orange-300 bg-orange-100 text-orange-900'
+              }`}
+            >
+              {isAr
+                ? `عدد الحركات: ${doctorPortalSummary.entries.length}`
+                : `Entries: ${doctorPortalSummary.entries.length}`}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <SummaryBox
+              title={isAr ? 'إجمالي الإيرادات' : 'Total Income'}
+              value={`+${doctorPortalSummary.income}`}
+              tone="income"
+              isDark={darkModeActive}
+              icon={<TrendingUp className="h-4 w-4" />}
+            />
+            <SummaryBox
+              title={isAr ? 'إجمالي التكاليف' : 'Total Costs'}
+              value={`-${doctorPortalSummary.costs}`}
+              tone="expense"
+              isDark={darkModeActive}
+              icon={<TrendingDown className="h-4 w-4" />}
+            />
+            <SummaryBox
+              title={isAr ? 'صافي الربح' : 'Net Profit'}
+              value={doctorPortalSummary.net}
+              tone="net"
+              isDark={darkModeActive}
+              icon={<DollarSign className="h-4 w-4" />}
+            />
+          </div>
+
+          <form
+            onSubmit={onDoctorAddFinancial}
+            className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2 lg:grid-cols-6"
+          >
+            <input
+              type="number"
+              min="1"
+              step="any"
+              required
+              value={docFinAmount}
+              onChange={(e) => onChangeDocFinAmount(e.target.value)}
+              placeholder={isAr ? 'المبلغ المؤخوذ من المريض' : 'Amount collected'}
+              className={compactInputClasses}
+            />
+            <input
+              type="text"
+              required
+              value={docFinStatement}
+              onChange={(e) => onChangeDocFinStatement(e.target.value)}
+              placeholder={isAr ? 'البيان (أجور معاينة / علاج)' : 'Statement / Details'}
+              className={compactInputClasses}
+            />
+            <input
+              type="date"
+              required
+              value={docFinDate}
+              onChange={(e) => onChangeDocFinDate(e.target.value)}
+              className={compactInputClasses}
+            />
+            <select
+              value={docFinCurrency}
+              onChange={(e) => onChangeDocFinCurrency(e.target.value as 'SYP' | 'USD')}
+              className={compactInputClasses}
+            >
+              <option value="SYP">{isAr ? 'ليرة سورية (SYP)' : 'SYP'}</option>
+              <option value="USD">{isAr ? 'دولار ($)' : 'USD ($)'}</option>
+            </select>
+            <select
+              value={docFinType}
+              onChange={(e) =>
+                onChangeDocFinType(
+                  e.target.value as
+                    | 'CONSULTATION_INCOME'
+                    | 'PROCEDURE_INCOME'
+                    | 'OPERATIONAL_EXPENSE'
+                )
+              }
+              className={compactInputClasses}
+            >
+              <option value="CONSULTATION_INCOME">
+                {isAr ? 'إيراد معاينة' : 'Consultation'}
+              </option>
+              <option value="PROCEDURE_INCOME">
+                {isAr ? 'إيراد إجراء' : 'Procedure'}
+              </option>
+              <option value="OPERATIONAL_EXPENSE">
+                {isAr ? 'مصروف / تكلفة' : 'Expense'}
+              </option>
+            </select>
+            <button
+              type="submit"
+              style={primaryBtnStyle}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-black text-white hover:brightness-105 transition"
+            >
+              <PlusCircle className="h-3.5 w-3.5" />
+              <span>{isAr ? 'إضافة للقائمة' : 'Add Entry'}</span>
+            </button>
+          </form>
+
+          <div className="max-h-64 space-y-2 overflow-y-auto text-xs">
+            {doctorPortalSummary.entries.length > 0 ? (
+              doctorPortalSummary.entries.map((entry, idx) => {
+                const isSyp = isShamCashOrSypRecord(entry);
+                const isExpense = entry.type === 'OPERATIONAL_EXPENSE';
+                const isEditingThis = Boolean(entry.id && editingFinId === entry.id);
+
+                return (
+                  <div
+                    key={entry.id || idx}
+                    className={`rounded-xl border px-3.5 py-2.5 ${
+                      darkModeActive
+                        ? 'border-slate-700 bg-slate-900/80 text-slate-100'
+                        : 'border-orange-200 bg-white text-slate-900'
+                    }`}
+                  >
+                    {isEditingThis && entry.id ? (
+                      <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-4">
+                        <input
+                          type="text"
+                          value={editFinStatement}
+                          onChange={(e) => onChangeEditFinStatement(e.target.value)}
+                          className={compactInputClasses}
+                        />
+                        <input
+                          type="number"
+                          step="any"
+                          value={editFinAmount}
+                          onChange={(e) => onChangeEditFinAmount(e.target.value)}
+                          className={compactInputClasses}
+                        />
+                        <input
+                          type="date"
+                          value={editFinDate}
+                          onChange={(e) => onChangeEditFinDate(e.target.value)}
+                          className={compactInputClasses}
+                        />
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onSaveEditingFinancial(entry.id!)}
+                            style={primaryBtnStyle}
+                            className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[11px] font-black hover:brightness-105 transition"
+                          >
+                            <Save className="h-3.5 w-3.5" />
+                            <span>{isAr ? 'حفظ' : 'Save'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={onCancelEditingFinancial}
+                            className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-black transition ${
+                              darkModeActive
+                                ? 'border-slate-700 text-slate-200 hover:bg-slate-800'
+                                : 'border-orange-200 text-slate-800 hover:bg-orange-50'
+                            }`}
+                          >
+                            {isAr ? 'إلغاء' : 'Cancel'}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="font-black">{entry.patientName}</span>
+                          {entry.date && (
+                            <span
+                              className={`mx-2 text-[11px] font-semibold ${
+                                darkModeActive ? 'text-slate-400' : 'text-slate-500'
+                              }`}
+                            >
+                              {entry.date}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span
+                            className={`font-black ${
+                              isExpense
+                                ? darkModeActive
+                                  ? 'text-rose-300'
+                                  : 'text-rose-700'
+                                : darkModeActive
+                                ? 'text-orange-300'
+                                : 'text-orange-700'
+                            }`}
+                          >
+                            {isExpense ? '-' : '+'}
+                            {entry.amount} {currencyLabel(isSyp ? 'SYP' : 'USD')}
+                          </span>
+                          {entry.id && (
+                            <button
+                              type="button"
+                              onClick={() => onStartEditingFinancial(entry)}
+                              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-black transition ${
+                                darkModeActive
+                                  ? 'border-slate-700 text-orange-200 hover:bg-slate-800'
+                                  : 'border-orange-200 text-orange-900 hover:bg-orange-50'
+                              }`}
+                            >
+                              <Edit3 className="h-3 w-3" />
+                              <span>{isAr ? 'تعديل' : 'Edit'}</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            ) : (
+              <div
+                className={`rounded-xl border border-dashed p-4 text-center font-bold ${
+                  darkModeActive
+                    ? 'border-slate-700 text-slate-400'
+                    : 'border-orange-200 text-slate-600'
+                }`}
+              >
+                {isAr
+                  ? 'لا توجد حركات مالية مسجلة بعد. أضف مبلغاً من النموذج أعلاه ليظهر هنا وفي قوائم الإدارة مباشرة.'
+                  : 'No financial entries yet. Add an amount above to sync here and with Admin.'}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};

@@ -1,0 +1,342 @@
+@import "tailwindcss";
+
+/* =========================================================
+   نظام المتغيرات اللونية: الوضع النهاري (الافتراضي)
+   ========================================================= */
+:root {
+  color-scheme: light;
+
+  --mc-bg-page: #f1f5f9;
+  --mc-bg-surface: #ffffff;
+  --mc-bg-subtle: #fff7ed;
+  --mc-bg-soft-accent: #ffedd5;
+  --mc-bg-input: #ffffff;
+
+  --mc-text-primary: #000000;
+  --mc-text-secondary: #000000;
+  --mc-text-muted: #000000;
+  --mc-text-on-accent: #ffffff;
+
+  --mc-border: #e2e8f0;
+  --mc-border-accent: #fdba74;
+  --mc-border-input: #cbd5e1;
+
+  --mc-accent: #ea580c;
+  --mc-accent-hover: #c2410c;
+  --mc-accent-gradient: linear-gradient(135deg, #ea580c 0%, #f97316 100%);
+  --mc-header-gradient: linear-gradient(90deg, #fff7ed 0%, #ffedd5 55%, #fed7aa 100%);
+  --mc-shadow-card: 0 4px 18px rgba(15, 23, 42, 0.05);
+  --mc-shadow-accent: 0 6px 16px rgba(234, 88, 12, 0.22);
+}
+
+/* =========================================================
+   نظام المتغيرات اللونية: الوضع الداكن (أسود وفحمي + برتقالي)
+   ========================================================= */
+.dark,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --mc-bg-page: #000000;
+  --mc-bg-surface: #121212;
+  --mc-bg-subtle: #171717;
+  --mc-bg-soft-accent: rgba(249, 115, 22, 0.16);
+  --mc-bg-input: #0a0a0a;
+
+  --mc-text-primary: #ffffff;
+  --mc-text-secondary: #ffffff;
+  --mc-text-muted: #ffffff;
+  --mc-text-on-accent: #ffffff;
+
+  --mc-border: #262626;
+  --mc-border-accent: rgba(251, 146, 60, 0.45);
+  --mc-border-input: #262626;
+
+  --mc-accent: #f97316;
+  --mc-accent-hover: #ea580c;
+  --mc-accent-gradient: linear-gradient(135deg, #c2410c 0%, #ea580c 55%, #f97316 100%);
+  --mc-header-gradient: linear-gradient(90deg, #000000 0%, #121212 60%, #1f1108 100%);
+  --mc-shadow-card: 0 8px 24px rgba(0, 0, 0, 0.65);
+  --mc-shadow-accent: 0 6px 18px rgba(234, 88, 12, 0.32);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--mc-bg-page);
+    color: var(--mc-text-primary);
+    scroll-behavior: smooth;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  *::selection {
+    background-color: var(--mc-accent);
+    color: #ffffff;
+  }
+}
+
+/* =========================================================
+   ضمان ألا يقل حجم أي خط في الواجهات عن 12px
+   ========================================================= */
+body,
+body * {
+  min-height: 0;
+}
+
+:is(
+  body,
+  body *,
+  .text-\[8px\],
+  .text-\[9px\],
+  .text-\[10px\],
+  .text-\[11px\],
+  .text-2xs
+) {
+  font-size: max(12px, 1em);
+}
+
+@layer components {
+  .mc-header {
+    background-image: var(--mc-header-gradient);
+    border-color: var(--mc-border-accent);
+    color: var(--mc-text-primary);
+    box-shadow: var(--mc-shadow-card);
+  }
+
+  .mc-card {
+    background-color: var(--mc-bg-surface);
+    border-color: var(--mc-border);
+    color: var(--mc-text-primary);
+    box-shadow: var(--mc-shadow-card);
+  }
+
+  .mc-subcard {
+    background-color: var(--mc-bg-subtle);
+    border-color: var(--mc-border-accent);
+    color: var(--mc-text-primary);
+  }
+
+  .mc-input {
+    background-color: var(--mc-bg-input);
+    border-color: var(--mc-border-input);
+    color: var(--mc-text-primary);
+  }
+
+  .mc-input:focus {
+    border-color: var(--mc-accent);
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.22);
+  }
+
+  .mc-btn-primary {
+    background-image: var(--mc-accent-gradient);
+    color: var(--mc-text-on-accent);
+    box-shadow: var(--mc-shadow-accent);
+  }
+
+  .mc-btn-primary:hover {
+    filter: brightness(1.06);
+  }
+
+  .mc-notice-light-grad {
+    background-image: linear-gradient(90deg, #fff7ed 0%, #ffedd5 55%, #fed7aa 100%);
+    border-color: #fb923c;
+    color: #000000;
+  }
+
+  .dark .mc-notice-light-grad,
+  [data-theme="dark"] .mc-notice-light-grad {
+    background-image: linear-gradient(90deg, #121212 0%, #171717 55%, #241207 100%);
+    border-color: rgba(251, 146, 60, 0.45);
+    color: #ffffff;
+  }
+
+  .clinic-patients-heading {
+    color: #000000;
+  }
+
+  .dark .clinic-patients-heading,
+  [data-theme="dark"] .clinic-patients-heading {
+    color: #ffffff;
+  }
+}
+
+/* =========================================================
+   توحيد خلفيات وحدود Tailwind في الوضع الداكن (أسود وفحمي + إزالة البياض)
+   ========================================================= */
+.dark .bg-white,
+.dark .bg-slate-50,
+.dark .bg-gray-50,
+.dark .bg-neutral-50,
+.dark .bg-orange-50,
+.dark .bg-orange-50\/75,
+.dark .bg-slate-950,
+.dark .bg-gray-950,
+.dark .bg-slate-900,
+.dark .bg-gray-900,
+[data-theme="dark"] .bg-white,
+[data-theme="dark"] .bg-slate-50,
+[data-theme="dark"] .bg-gray-50,
+[data-theme="dark"] .bg-neutral-50,
+[data-theme="dark"] .bg-orange-50,
+[data-theme="dark"] .bg-orange-50\/75,
+[data-theme="dark"] .bg-slate-950,
+[data-theme="dark"] .bg-gray-950,
+[data-theme="dark"] .bg-slate-900,
+[data-theme="dark"] .bg-gray-900 {
+  background-color: #121212 !important;
+  color: #ffffff !important;
+}
+
+.dark .bg-slate-800,
+.dark .bg-gray-800,
+.dark .bg-slate-700,
+.dark .bg-gray-700,
+[data-theme="dark"] .bg-slate-800,
+[data-theme="dark"] .bg-gray-800,
+[data-theme="dark"] .bg-slate-700,
+[data-theme="dark"] .bg-gray-700 {
+  background-color: #171717 !important;
+  color: #ffffff !important;
+}
+
+.dark .border-slate-800,
+.dark .border-slate-700,
+.dark .border-slate-600,
+.dark .border-slate-200,
+.dark .border-gray-800,
+.dark .border-gray-700,
+.dark .border-gray-200,
+[data-theme="dark"] .border-slate-800,
+[data-theme="dark"] .border-slate-700,
+[data-theme="dark"] .border-slate-600,
+[data-theme="dark"] .border-slate-200,
+[data-theme="dark"] .border-gray-800,
+[data-theme="dark"] .border-gray-700,
+[data-theme="dark"] .border-gray-200 {
+  border-color: #262626 !important;
+}
+
+/* =========================================================
+   توحيد النصوص ذات الدرجات الكحلية:
+   - في الوضع النهاري: أسود (#000000)
+   - في الوضع الداكن: أبيض (#ffffff)
+   ========================================================= */
+:root :is(
+  .text-slate-950,
+  .text-slate-900,
+  .text-slate-800,
+  .text-slate-700,
+  .text-slate-600,
+  .text-slate-500,
+  .text-slate-400,
+  .text-gray-950,
+  .text-gray-900,
+  .text-gray-800,
+  .text-gray-700,
+  .text-gray-600,
+  .text-gray-500,
+  .text-gray-400
+) {
+  color: #000000 !important;
+}
+
+.dark :is(
+  .text-slate-950,
+  .text-slate-900,
+  .text-slate-800,
+  .text-slate-700,
+  .text-slate-600,
+  .text-slate-500,
+  .text-slate-400,
+  .text-slate-300,
+  .text-slate-200,
+  .text-slate-100,
+  .text-gray-950,
+  .text-gray-900,
+  .text-gray-800,
+  .text-gray-700,
+  .text-gray-600,
+  .text-gray-500,
+  .text-gray-400,
+  .text-gray-300,
+  .text-gray-200,
+  .text-gray-100
+),
+[data-theme="dark"] :is(
+  .text-slate-950,
+  .text-slate-900,
+  .text-slate-800,
+  .text-slate-700,
+  .text-slate-600,
+  .text-slate-500,
+  .text-slate-400,
+  .text-slate-300,
+  .text-slate-200,
+  .text-slate-100,
+  .text-gray-950,
+  .text-gray-900,
+  .text-gray-800,
+  .text-gray-700,
+  .text-gray-600,
+  .text-gray-500,
+  .text-gray-400,
+  .text-gray-300,
+  .text-gray-200,
+  .text-gray-100
+) {
+  color: #ffffff !important;
+}
+
+/* =========================================================
+   الحفاظ على وضوح الباركود و QR فقط في كلا الوضعين
+   ========================================================= */
+img[alt*="qr" i],
+img[alt*="bar" i],
+img[alt*="shamcash" i],
+img[src*="qr" i],
+img[src*="barcode" i],
+img[src*="shamcash" i],
+[class*="qr-code"],
+[class*="barcode"] {
+  background-color: #ffffff !important;
+  color: #000000 !important;
+  border-radius: 0.75rem;
+}
+/* =========================================================
+   إصلاح صناديق شام كاش والشارات وبطاقة ملف المريض في الوضع الداكن
+   ========================================================= */
+
+/* أي صندوق يستخدم خلفيات برتقالية أو مشمشية فاتحة في الوضع الداكن */
+.dark [class*="bg-orange-50"],
+.dark [class*="bg-orange-100"],
+.dark [class*="bg-amber-50"],
+.dark [class*="bg-amber-100"],
+[data-theme="dark"] [class*="bg-orange-50"],
+[data-theme="dark"] [class*="bg-orange-100"],
+[data-theme="dark"] [class*="bg-amber-50"],
+[data-theme="dark"] [class*="bg-amber-100"] {
+  background-color: #171717 !important;
+  border-color: rgba(251, 146, 60, 0.45) !important;
+  color: #ffffff !important;
+}
+
+/* أي شارة أو كبسولة بيضاء داخل شريط برتقالي في الوضع الداكن */
+.dark [class*="bg-orange-"] .bg-white,
+.dark [style*="ea580c"] .bg-white,
+.dark [style*="f97316"] .bg-white,
+[data-theme="dark"] [class*="bg-orange-"] .bg-white,
+[data-theme="dark"] [style*="ea580c"] .bg-white,
+[data-theme="dark"] [style*="f97316"] .bg-white {
+  background-color: #121212 !important;
+  color: #ffffff !important;
+}
+
+/* ضمان وضوح النصوص داخل صناديق التنبيه والملاحظات في الوضع الداكن */
+.dark [class*="bg-orange-"] p,
+.dark [class*="bg-orange-"] span,
+.dark [class*="bg-orange-"] div,
+[data-theme="dark"] [class*="bg-orange-"] p,
+[data-theme="dark"] [class*="bg-orange-"] span,
+[data-theme="dark"] [class*="bg-orange-"] div {
+  color: #ffffff;
+}

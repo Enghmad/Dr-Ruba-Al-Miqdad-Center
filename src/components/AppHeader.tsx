@@ -65,21 +65,21 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   return (
     <header
       style={headerBg}
-      className="border-b border-[#d89aa8]/30 px-3 py-2.5 text-white sm:px-6 sm:py-4"
+      className="border-b border-[#d89aa8]/30 px-2.5 py-2 text-white sm:px-6 sm:py-4"
     >
-      <div className="mx-auto max-w-7xl space-y-2.5">
+      <div className="mx-auto max-w-7xl space-y-2">
         {/* الصف العلوي: العنوان + شارة الدور + أزرار التحكم المضغوطة */}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-white/15 sm:h-10 sm:w-10">
-              <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />
+        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/25 bg-white/15 sm:h-10 sm:w-10 sm:rounded-xl">
+              <Sparkles className="h-3.5 w-3.5 sm:h-5 sm:w-5" />
             </span>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <h1 className="truncate text-sm font-black tracking-tight sm:text-lg">
+              <div className="flex items-center gap-1.5">
+                <h1 className="truncate text-xs font-black tracking-tight sm:text-lg">
                   {centerName}
                 </h1>
-                <span className="rounded-full border border-white/25 bg-black/25 px-2 py-0.5 text-[10px] font-bold">
+                <span className="shrink-0 rounded-full border border-white/25 bg-black/25 px-1.5 py-0.5 text-[9.5px] font-bold sm:px-2 sm:text-[10px]">
                   {roleBadge}
                 </span>
               </div>
@@ -90,28 +90,28 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           </div>
 
           {/* أزرار التحكم: صف واحد مضغوط على الموبايل */}
-          <div className="flex items-center justify-between gap-1.5 sm:justify-end">
-            <div className="flex items-center gap-1.5">
+          <div className="flex items-center justify-between gap-1 sm:justify-end sm:gap-1.5">
+            <div className="flex items-center gap-1 sm:gap-1.5">
               <button
                 type="button"
                 onClick={onToggleEmergency}
-                className="inline-flex items-center gap-1 rounded-lg border border-rose-300/40 bg-[#7f1d32] px-2 py-1 text-[11px] font-black text-white transition hover:brightness-110"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-rose-300/40 bg-[#7f1d32] px-2 py-1 text-[10.5px] font-black text-white transition hover:brightness-110 sm:px-2.5 sm:py-1.5 sm:text-xs"
               >
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                <AlertTriangle className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
                 <span>{isAr ? 'طوارئ' : 'SOS'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={onToggleTheme}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition ${compactActionBtn}`}
+                className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1 text-[10.5px] font-bold transition sm:px-2.5 sm:py-1.5 sm:text-xs ${compactActionBtn}`}
               >
                 {isDark ? (
-                  <Sun className="h-3.5 w-3.5 shrink-0" />
+                  <Sun className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
                 ) : (
-                  <Moon className="h-3.5 w-3.5 shrink-0" />
+                  <Moon className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
                 )}
-                <span className="hidden xs:inline sm:inline">
+                <span>
                   {isDark ? (isAr ? 'نهاري' : 'Light') : isAr ? 'ليلي' : 'Dark'}
                 </span>
               </button>
@@ -119,9 +119,9 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               <button
                 type="button"
                 onClick={onToggleLanguage}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-black transition ${compactActionBtn}`}
+                className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1 text-[10.5px] font-black transition sm:px-2.5 sm:py-1.5 sm:text-xs ${compactActionBtn}`}
               >
-                <Languages className="h-3.5 w-3.5 shrink-0" />
+                <Languages className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
                 <span>{isAr ? 'EN' : 'AR'}</span>
               </button>
             </div>
@@ -129,32 +129,32 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             <button
               type="button"
               onClick={onLogout}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition ${compactActionBtn}`}
+              className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1 text-[10.5px] font-bold transition sm:px-2.5 sm:py-1.5 sm:text-xs ${compactActionBtn}`}
             >
-              <LogOut className="h-3.5 w-3.5 shrink-0" />
+              <LogOut className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
               <span>{isAr ? 'خروج' : 'Logout'}</span>
             </button>
           </div>
         </div>
 
-        {/* التخصصات: زر طيّ/فتح على الموبايل، وشريط أفقي/شبكة على الديسكتوب */}
+        {/* التخصصات: زر طيّ/فتح على الموبايل */}
         <div className="md:hidden">
           <button
             type="button"
             onClick={() => setSpecsOpen((prev) => !prev)}
-            className="flex w-full items-center justify-between rounded-xl border border-[#d89aa8]/35 bg-black/35 px-3 py-2 text-xs font-black"
+            className="flex w-full items-center justify-between rounded-xl border border-[#d89aa8]/35 bg-black/35 px-3 py-1.5 text-[11.5px] font-black"
           >
-            <span className="flex items-center gap-1.5 truncate">
+            <span className="flex min-w-0 items-center gap-1.5 truncate">
               <Stethoscope className="h-3.5 w-3.5 shrink-0 text-[#f9dce2]" />
-              <span>
+              <span className="truncate">
                 {isAr ? 'التخصص:' : 'Specialty:'}{' '}
                 {activeSpecialty?.name[language] ?? ''}
               </span>
             </span>
-            <span className="flex items-center gap-1 text-[11px] text-[#f9dce2]">
+            <span className="ms-2 flex shrink-0 items-center gap-1 text-[10.5px] text-[#f9dce2]">
               <span>{specsOpen ? (isAr ? 'إخفاء' : 'Hide') : isAr ? 'تغيير' : 'Change'}</span>
               <ChevronDown
-                className={`h-4 w-4 transition-transform ${
+                className={`h-3.5 w-3.5 transition-transform ${
                   specsOpen ? 'rotate-180' : ''
                 }`}
               />
@@ -173,7 +173,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                       onSelectSpecialty(spec.id);
                       setSpecsOpen(false);
                     }}
-                    className={`rounded-lg px-2.5 py-1.5 text-right text-[11px] font-bold transition ${
+                    className={`rounded-lg px-2.5 py-1.5 text-start text-[11px] font-bold transition ${
                       active
                         ? 'bg-[#a8324c] text-white'
                         : 'bg-[#1b1b1b] text-[#f9dce2] hover:bg-[#2a1017]'
@@ -187,6 +187,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           )}
         </div>
 
+        {/* التخصصات: شبكة على الديسكتوب */}
         <div className="hidden flex-wrap gap-2 md:flex">
           {specialties.map((spec) => {
             const active = spec.id === activeSpecialtyId;

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Stethoscope,
   Calendar,
@@ -12,6 +12,11 @@ import {
   DollarSign,
   Save,
   Edit3,
+  Activity,
+  HeartPulse,
+  Thermometer,
+  Wind,
+  ClipboardList,
 } from 'lucide-react';
 import type { Patient } from '../types/medical';
 
@@ -105,6 +110,14 @@ export interface DoctorSectionProps {
   onStartEditingFinancial: (entry: DoctorFinancialEntryItem) => void;
   onSaveEditingFinancial: (entryId: string) => void;
   onCancelEditingFinancial: () => void;
+}
+
+interface ExtraVitalsCache {
+  weightKg?: string;
+  heightCm?: string;
+  painScore?: string;
+  allergies?: string;
+  updatedAt?: string;
 }
 
 const primaryBtnStyle: React.CSSProperties = {
@@ -243,6 +256,54 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
         color: '#ffffff',
       };
 
+  const currentPatient =
+    selectedPatient || doctorPatients.find((p) => p.id === activePatientId) || doctorPatients[0];
+
+  const [extraVitals, setExtraVitals] = useState<ExtraVitalsCache>({});
+
+  useEffect(() => {
+    if (!currentPatient?.id) {
+      setExtraVitals({});
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(`mc_vitals_extra_${currentPatient.id}`);
+      setExtraVitals(raw ? (JSON.parse(raw) as ExtraVitalsCache) : {});
+    } catch {
+      setExtraVitals({});
+    }
+  }, [currentPatient?.id, currentPatient?.vitals]);
+
+  const rawVitals = (currentPatient?.vitals || {}) as {
+    bloodPressure?: string;
+    heartRate?: string;
+    temperature?: string;
+    oxygenSaturation?: string;
+    nursingNotes?: string;
+    weightKg?: string;
+    heightCm?: string;
+    painScore?: string;
+    allergies?: string;
+    updatedAt?: string;
+  };
+
+  const vitals = {
+    bloodPressure: rawVitals.bloodPressure,
+    heartRate: rawVitals.heartRate,
+    temperature: rawVitals.temperature,
+    oxygenSaturation: rawVitals.oxygenSaturation,
+    nursingNotes: rawVitals.nursingNotes,
+    weightKg: rawVitals.weightKg || extraVitals.weightKg,
+    heightCm: rawVitals.heightCm || extraVitals.heightCm,
+    painScore: rawVitals.painScore || extraVitals.painScore,
+    allergies: rawVitals.allergies || extraVitals.allergies,
+    updatedAt: rawVitals.updatedAt || extraVitals.updatedAt,
+  };
+
+  const vitalCardClass = darkModeActive
+    ? 'rounded-xl border border-[#262626] bg-[#121212] p-3 text-white'
+    : 'rounded-xl border border-[#e3a7b5] bg-white p-3 text-[#3b0814]';
+
   return (
     <section className={`overflow-hidden ${cardClasses}`}>
       <div
@@ -368,6 +429,127 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
                   </button>
                 );
               })}
+            </div>
+          </div>
+        )}
+
+        {/* ملخص إدخالات قسم التمريض للمريض المختار — يظهر دائماً بكل تفاصيله */}
+        {currentPatient && (
+          <div className={`mb-5 space-y-3 p-4 ${subCardClasses}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ClipboardList
+                  className={`h-4 w-4 ${
+                    darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
+                  }`}
+                />
+                <h3 className="text-xs font-black sm:text-sm">
+                  {isAr
+                    ? `بيانات التمريض والفرز الكاملة للمريض: ${currentPatient.fullName}`
+                    : `Full Nursing Triage Record for: ${currentPatient.fullName}`}
+                </h3>
+              </div>
+              <span
+                className={`rounded-lg border px-2.5 py-0.5 text-[10px] font-bold ${
+                  darkModeActive
+                    ? 'border-[#262626] bg-[#121212] text-neutral-300'
+                    : 'border-[#e3a7b5] bg-white text-[#5c1222]'
+                }`}
+              >
+                {isAr ? 'آخر تحديث:' : 'Updated:'}{' '}
+                <span dir="ltr">{vitals.updatedAt || '—'}</span>
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className={vitalCardClass}>
+                <div className="flex items-center justify-between text-[11px] font-bold opacity-80">
+                  <span>{isAr ? 'ضغط الدم' : 'Blood Pressure'}</span>
+                  <Activity className="h-3.5 w-3.5 text-[#a8324c]" />
+                </div>
+                <div className="mt-1 text-sm font-black" dir="ltr">
+                  {vitals.bloodPressure || '—'}
+                </div>
+              </div>
+
+              <div className={vitalCardClass}>
+                <div className="flex items-center justify-between text-[11px] font-bold opacity-80">
+                  <span>{isAr ? 'النبض' : 'Heart Rate'}</span>
+                  <HeartPulse className="h-3.5 w-3.5 text-[#a8324c]" />
+                </div>
+                <div className="mt-1 text-sm font-black" dir="ltr">
+                  {vitals.heartRate ? `${vitals.heartRate} bpm` : '—'}
+                </div>
+              </div>
+
+              <div className={vitalCardClass}>
+                <div className="flex items-center justify-between text-[11px] font-bold opacity-80">
+                  <span>{isAr ? 'الحرارة' : 'Temperature'}</span>
+                  <Thermometer className="h-3.5 w-3.5 text-[#a8324c]" />
+                </div>
+                <div className="mt-1 text-sm font-black" dir="ltr">
+                  {vitals.temperature ? `${vitals.temperature} °C` : '—'}
+                </div>
+              </div>
+
+              <div className={vitalCardClass}>
+                <div className="flex items-center justify-between text-[11px] font-bold opacity-80">
+                  <span>{isAr ? 'الأكسجة' : 'SpO2'}</span>
+                  <Wind className="h-3.5 w-3.5 text-[#a8324c]" />
+                </div>
+                <div className="mt-1 text-sm font-black" dir="ltr">
+                  {vitals.oxygenSaturation ? `${vitals.oxygenSaturation}%` : '—'}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
+              <div className={vitalCardClass}>
+                <div className="text-[11px] font-bold opacity-75">
+                  {isAr ? 'الوزن' : 'Weight'}
+                </div>
+                <div className="mt-1 text-sm font-black">
+                  {vitals.weightKg ? `${vitals.weightKg} ${isAr ? 'كغ' : 'kg'}` : '—'}
+                </div>
+              </div>
+
+              <div className={vitalCardClass}>
+                <div className="text-[11px] font-bold opacity-75">
+                  {isAr ? 'الطول' : 'Height'}
+                </div>
+                <div className="mt-1 text-sm font-black">
+                  {vitals.heightCm ? `${vitals.heightCm} ${isAr ? 'سم' : 'cm'}` : '—'}
+                </div>
+              </div>
+
+              <div className={vitalCardClass}>
+                <div className="text-[11px] font-bold opacity-75">
+                  {isAr ? 'مؤشر الألم' : 'Pain Score'}
+                </div>
+                <div className="mt-1 text-sm font-black" dir="ltr">
+                  {vitals.painScore !== undefined && vitals.painScore !== ''
+                    ? `${vitals.painScore} / 10`
+                    : '—'}
+                </div>
+              </div>
+
+              <div className={vitalCardClass}>
+                <div className="text-[11px] font-bold opacity-75">
+                  {isAr ? 'الحساسية الدوائية' : 'Allergies'}
+                </div>
+                <div className="mt-1 text-sm font-black">
+                  {vitals.allergies || '—'}
+                </div>
+              </div>
+            </div>
+
+            <div className={vitalCardClass}>
+              <div className="text-[11px] font-black opacity-80">
+                {isAr ? 'ملاحظات التمريض:' : 'Nursing Notes:'}
+              </div>
+              <div className="mt-1 text-xs font-semibold">
+                {vitals.nursingNotes || '—'}
+              </div>
             </div>
           </div>
         )}

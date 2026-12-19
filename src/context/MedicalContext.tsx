@@ -331,6 +331,115 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
       .catch(() => {});
   };
 
+  const applyBootstrapPayload = useCallback((data: any) => {
+    if (!data?.ok) return;
+
+    if (Array.isArray(data.specialties) && data.specialties.length > 0) {
+      setSpecialties(
+        data.specialties.map((s: any, idx: number) => ({
+          id: s.id,
+          name: { ar: s.name_ar || s.id, en: s.name_en || s.id },
+          description: { ar: s.description_ar || '', en: s.description_en || '' },
+          colorTheme:
+            s.color_theme ||
+            INITIAL_SPECIALTIES[idx % INITIAL_SPECIALTIES.length]?.colorTheme ||
+            'teal',
+          dynamicFields: {
+            ar: Array.isArray(s.dynamic_fields_ar) ? s.dynamic_fields_ar : [],
+            en: Array.isArray(s.dynamic_fields_en) ? s.dynamic_fields_en : [],
+          },
+        }))
+      );
+    }
+
+    if (Array.isArray(data.doctors)) {
+      setDoctors(
+        data.doctors.map((d: any) => ({
+          id: d.id,
+          name: { ar: d.name_ar, en: d.name_en },
+          specialtyId: d.specialty_id,
+          title: { ar: d.title_ar || 'طبيب اختصاصي', en: d.title_en || 'Specialist' },
+          schedule: {
+            ar: d.schedule_ar || 'يومياً (9 ص - 5 م)',
+            en: d.schedule_en || 'Daily (9 AM - 5 PM)',
+          },
+          status:
+            d.status === 'BUSY' || d.status === 'ON_LEAVE' || d.status === 'AVAILABLE'
+              ? d.status
+              : 'AVAILABLE',
+        }))
+      );
+    }
+
+    const combinedStaff: StaffMember[] = [];
+    if (Array.isArray(data.receptionists)) {
+      for (const r of data.receptionists) {
+        combinedStaff.push({
+          id: r.id,
+          name: { ar: r.name_ar, en: r.name_en },
+          position: {
+            ar: r.desk_name_ar || 'موظف استقبال',
+            en: r.desk_name_en || 'Receptionist',
+          },
+          department: {
+            ar: r.desk_name_ar || 'الاستقبال والمواعيد',
+            en: r.desk_name_en || 'Reception & Appointments',
+          },
+          phone: r.phone || '—',
+          shift: normalizeShift(r.shift),
+          permissions: {
+            ar: ['حجز المواعيد', 'استقبال المراجعين'],
+            en: ['Appointments', 'Patient Check-In'],
+          },
+        });
+      }
+    }
+    if (Array.isArray(data.nurses)) {
+      for (const n of data.nurses) {
+        combinedStaff.push({
+          id: n.id,
+          name: { ar: n.name_ar, en: n.name_en },
+          position: {
+            ar: n.unit_name_ar || 'ممرض / فرز طبي',
+            en: n.unit_name_en || 'Triage Nurse',
+          },
+          department: {
+            ar: n.unit_name_ar || 'التمريض والفرز',
+            en: n.unit_name_en || 'Nursing & Triage',
+          },
+          phone: n.phone || '—',
+          shift: normalizeShift(n.shift),
+          permissions: {
+            ar: ['تسجيل العلامات الحيوية', 'الفرز الأولي'],
+            en: ['Vital Signs', 'Initial Triage'],
+          },
+        });
+      }
+    }
+    setStaff(combinedStaff);
+
+    if (Array.isArray(data.financials)) {
+      const mappedFin: FinancialRecord[] = data.financials.map((f: any) => ({
+        id: f.id,
+        date: f.date,
+        patientName: f.patient_name,
+        specialtyName: f.specialty_name,
+        type: f.type,
+        amount: Number(f.amount) || 0,
+        status: f.status === 'PENDING' ? 'PENDING' : 'PAID',
+        doctorId: f.doctor_id || undefined,
+        doctorName: f.doctor_name || undefined,
+      }));
+      setFinancials(mappedFin);
+    }
+
+    if (Array.isArray(data.patients)) {
+      const serverPatients = data.patients.map(mapServerPatient);
+      setPatients(serverPatients);
+      persistPatientsLocal(serverPatients);
+    }
+  }, []);
+
   useEffect(() => {
     persistPatientsLocal(patients);
   }, [patients]);
@@ -349,123 +458,27 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
       })
       .catch(() => {});
-  }, []);
+
+    // جلب التخصصات والأطباء قبل تسجيل الدخول لصفحة الترحيب
+    fetch(`${API_BASE_URL}/api/bootstrap`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => applyBootstrapPayload(data))
+      .catch(() => {});
+  }, [applyBootstrapPayload]);
 
   useEffect(() => {
     if (!session) return;
 
-    fetch(`${API_BASE_URL}/api/bootstrap`)
+    fetch(`${API_BASE_URL}/api/bootstrap`, {
+      headers: {
+        'x-user-role': session.role,
+        'x-actor-username': session.username || '',
+      },
+    })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!data?.ok) return;
-
-        if (Array.isArray(data.specialties) && data.specialties.length > 0) {
-          setSpecialties(
-            data.specialties.map((s: any, idx: number) => ({
-              id: s.id,
-              name: { ar: s.name_ar || s.id, en: s.name_en || s.id },
-              description: { ar: s.description_ar || '', en: s.description_en || '' },
-              colorTheme:
-                s.color_theme ||
-                INITIAL_SPECIALTIES[idx % INITIAL_SPECIALTIES.length]?.colorTheme ||
-                'teal',
-              dynamicFields: {
-                ar: Array.isArray(s.dynamic_fields_ar) ? s.dynamic_fields_ar : [],
-                en: Array.isArray(s.dynamic_fields_en) ? s.dynamic_fields_en : [],
-              },
-            }))
-          );
-        }
-
-        if (Array.isArray(data.doctors)) {
-          setDoctors(
-            data.doctors.map((d: any) => ({
-              id: d.id,
-              name: { ar: d.name_ar, en: d.name_en },
-              specialtyId: d.specialty_id,
-              title: { ar: d.title_ar || 'طبيب اختصاصي', en: d.title_en || 'Specialist' },
-              schedule: {
-                ar: d.schedule_ar || 'يومياً (9 ص - 5 م)',
-                en: d.schedule_en || 'Daily (9 AM - 5 PM)',
-              },
-              status:
-                d.status === 'BUSY' || d.status === 'ON_LEAVE' || d.status === 'AVAILABLE'
-                  ? d.status
-                  : 'AVAILABLE',
-            }))
-          );
-        }
-
-        const combinedStaff: StaffMember[] = [];
-        if (Array.isArray(data.receptionists)) {
-          for (const r of data.receptionists) {
-            combinedStaff.push({
-              id: r.id,
-              name: { ar: r.name_ar, en: r.name_en },
-              position: {
-                ar: r.desk_name_ar || 'موظف استقبال',
-                en: r.desk_name_en || 'Receptionist',
-              },
-              department: {
-                ar: r.desk_name_ar || 'الاستقبال والمواعيد',
-                en: r.desk_name_en || 'Reception & Appointments',
-              },
-              phone: r.phone || '—',
-              shift: normalizeShift(r.shift),
-              permissions: {
-                ar: ['حجز المواعيد', 'استقبال المراجعين'],
-                en: ['Appointments', 'Patient Check-In'],
-              },
-            });
-          }
-        }
-        if (Array.isArray(data.nurses)) {
-          for (const n of data.nurses) {
-            combinedStaff.push({
-              id: n.id,
-              name: { ar: n.name_ar, en: n.name_en },
-              position: {
-                ar: n.unit_name_ar || 'ممرض / فرز طبي',
-                en: n.unit_name_en || 'Triage Nurse',
-              },
-              department: {
-                ar: n.unit_name_ar || 'التمريض والفرز',
-                en: n.unit_name_en || 'Nursing & Triage',
-              },
-              phone: n.phone || '—',
-              shift: normalizeShift(n.shift),
-              permissions: {
-                ar: ['تسجيل العلامات الحيوية', 'الفرز الأولي'],
-                en: ['Vital Signs', 'Initial Triage'],
-              },
-            });
-          }
-        }
-        setStaff(combinedStaff);
-
-        if (Array.isArray(data.financials)) {
-          const mappedFin: FinancialRecord[] = data.financials.map((f: any) => ({
-            id: f.id,
-            date: f.date,
-            patientName: f.patient_name,
-            specialtyName: f.specialty_name,
-            type: f.type,
-            amount: Number(f.amount) || 0,
-            status: f.status === 'PENDING' ? 'PENDING' : 'PAID',
-            doctorId: f.doctor_id || undefined,
-            doctorName: f.doctor_name || undefined,
-          }));
-          setFinancials(mappedFin);
-        }
-
-        if (Array.isArray(data.patients)) {
-          const serverPatients = data.patients.map(mapServerPatient);
-          setPatients(serverPatients);
-          persistPatientsLocal(serverPatients);
-        }
-      })
+      .then((data) => applyBootstrapPayload(data))
       .catch(() => {});
-  }, [session]);
+  }, [session, applyBootstrapPayload]);
 
   useEffect(() => {
     if (session?.role !== 'ADMIN') return;
@@ -716,19 +729,46 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const addSpecialty = (spec: Omit<Specialty, 'id'>) => {
     if (session?.role !== 'ADMIN') return;
     const id = `${spec.name.en.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`;
-    setSpecialties((prev) => [...prev, { ...spec, id }]);
+    const created: Specialty = { ...spec, id };
+    setSpecialties((prev) => [...prev, created]);
+
+    fetch(`${API_BASE_URL}/api/specialties`, {
+      method: 'POST',
+      headers: getActorHeaders(),
+      body: JSON.stringify(created),
+    }).catch(() => {});
   };
 
   const addDoctor = (doc: Omit<Doctor, 'id'>): string => {
     const newId = `d-${Date.now()}`;
     if (session?.role !== 'ADMIN') return newId;
-    setDoctors((prev) => [...prev, { ...doc, id: newId }]);
+    const created: Doctor = { ...doc, id: newId };
+    setDoctors((prev) => [...prev, created]);
+
+    fetch(`${API_BASE_URL}/api/doctors`, {
+      method: 'POST',
+      headers: getActorHeaders(),
+      body: JSON.stringify({
+        ...created,
+        specialty_id: created.specialtyId,
+      }),
+    })
+      .then(() => refreshAuditLogs())
+      .catch(() => {});
+
     return newId;
   };
 
   const addStaff = (member: Omit<StaffMember, 'id'>) => {
     if (session?.role !== 'ADMIN') return;
-    setStaff((prev) => [...prev, { ...member, id: `st-${Date.now()}` }]);
+    const created: StaffMember = { ...member, id: `st-${Date.now()}` };
+    setStaff((prev) => [...prev, created]);
+
+    fetch(`${API_BASE_URL}/api/staff`, {
+      method: 'POST',
+      headers: getActorHeaders(),
+      body: JSON.stringify(created),
+    }).catch(() => {});
   };
 
   const addPatientBooking = (data: {

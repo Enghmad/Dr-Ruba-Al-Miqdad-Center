@@ -20,12 +20,14 @@ import {
   Calendar,
   Sun,
   Moon,
-  Info,
   Phone,
   MapPin,
   Mail,
   MessageCircle,
   CheckCircle2,
+  Globe,
+  Sparkles,
+  Award,
 } from 'lucide-react';
 import { useMedical } from '../context/MedicalContext';
 import { CENTER_INFO } from '../data/initialData';
@@ -36,7 +38,7 @@ interface WelcomeGateProps {
   onToggleTheme?: () => void;
 }
 
-type GateScreen = 'WELCOME' | 'LOGIN';
+type GateScreen = 'WELCOME' | 'LOGIN' | 'ABOUT';
 
 interface EntryOption {
   role: UserRole;
@@ -48,12 +50,79 @@ interface EntryOption {
   icon: React.FC<{ className?: string; style?: React.CSSProperties }>;
 }
 
+interface SpecialtyDisplayItem {
+  id: string;
+  name: { ar: string; en: string };
+  description: { ar: string; en: string };
+}
+
 const API_BASE =
   (import.meta as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL ||
   'http://localhost:4000';
 
 const FIXED_DEPOSIT_SYP = 100;
 const CENTER_LOGO_IMG = '/center.png';
+
+const FALLBACK_SPECIALTIES: SpecialtyDisplayItem[] = [
+  {
+    id: 'dental',
+    name: { ar: 'طب الأسنان', en: 'Dentistry' },
+    description: {
+      ar: 'علاج الجذور، التركيبات، طب أسنان الأطفال، وتجميل الابتسامة.',
+      en: 'Root canals, prosthetics, pediatric dentistry, and smile aesthetics.',
+    },
+  },
+  {
+    id: 'internal',
+    name: { ar: 'الطب الباطني والداخلية', en: 'Internal Medicine' },
+    description: {
+      ar: 'تشخيص ومتابعة الأمراض الباطنية والسكري والضغط والهضم.',
+      en: 'Diagnosis and follow-up of internal medicine, diabetes, hypertension, and GI.',
+    },
+  },
+  {
+    id: 'cardiology',
+    name: { ar: 'أمراض القلب والشرايين', en: 'Cardiology' },
+    description: {
+      ar: 'تخطيط القلب، الإيكو، ومتابعة ضغط الدم والوقاية القلبية.',
+      en: 'ECG, echo, blood pressure management, and cardiac prevention.',
+    },
+  },
+  {
+    id: 'neurology',
+    name: { ar: 'الأمراض العصبية', en: 'Neurology' },
+    description: {
+      ar: 'علاج الصداع المزمن، الاعتلالات العصبية، واضطرابات التوازن.',
+      en: 'Chronic headache, neuropathies, and balance disorders.',
+    },
+  },
+  {
+    id: 'dermatology',
+    name: { ar: 'الجلدية والتجميل الطبي', en: 'Dermatology & Aesthetics' },
+    description: {
+      ar: 'العناية بالبشرة، علاج التصبغات، والإجراءات التجميلية الآمنة.',
+      en: 'Skin care, pigmentation treatment, and safe aesthetic procedures.',
+    },
+  },
+];
+
+const SPECIALTY_KEYWORDS: Record<string, string[]> = {
+  dental: ['dent', 'tooth', 'teeth', 'أسنان', 'اسنان', 'dental'],
+  internal: ['intern', 'باطن', 'داخل', 'internal'],
+  cardiology: ['cardio', 'heart', 'قلب', 'شرايين', 'cardiology'],
+  neurology: ['neuro', 'nerve', 'عصب', 'أعصاب', 'اعصاب', 'neurology'],
+  dermatology: ['derm', 'skin', 'cosmet', 'جلد', 'تجميل', 'dermatology'],
+};
+
+function normalizeSpecialtyBucket(specId: string, specNameText = ''): string {
+  const combined = `${specId} ${specNameText}`.toLowerCase();
+  for (const [bucket, words] of Object.entries(SPECIALTY_KEYWORDS)) {
+    if (words.some((w) => combined.includes(w.toLowerCase()))) {
+      return bucket;
+    }
+  }
+  return specId;
+}
 
 const STAFF_PORTALS: EntryOption[] = [
   {
@@ -304,8 +373,6 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const [showAllSpecialties, setShowAllSpecialties] = useState(false);
-
   const [localDark, setLocalDark] = useState<boolean>(() => {
     if (typeof isDark === 'boolean') return isDark;
     if (typeof document !== 'undefined') {
@@ -321,6 +388,63 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
   }, [isDark]);
 
   const darkModeActive = typeof isDark === 'boolean' ? isDark : localDark;
+  const isAr = language === 'ar';
+
+  const effectiveSpecialties = useMemo<SpecialtyDisplayItem[]>(() => {
+    const source = specialties.length > 0 ? specialties : FALLBACK_SPECIALTIES;
+    const uniqueByBucket: SpecialtyDisplayItem[] = [];
+    const seenBuckets = new Set<string>();
+
+    for (const s of source) {
+      const bucket = normalizeSpecialtyBucket(s.id, `${s.name?.ar || ''} ${s.name?.en || ''}`);
+      if (!seenBuckets.has(bucket)) {
+        seenBuckets.add(bucket);
+        uniqueByBucket.push({
+          id: s.id,
+          name: {
+            ar: s.name?.ar || '',
+            en: s.name?.en || s.name?.ar || '',
+          },
+          description: {
+            ar: s.description?.ar || '',
+            en: s.description?.en || s.description?.ar || '',
+          },
+        });
+      }
+      if (uniqueByBucket.length === 5) break;
+    }
+
+    for (const fb of FALLBACK_SPECIALTIES) {
+      if (uniqueByBucket.length >= 5) break;
+      const bucket = normalizeSpecialtyBucket(fb.id, fb.name.ar);
+      if (!seenBuckets.has(bucket)) {
+        seenBuckets.add(bucket);
+        uniqueByBucket.push(fb);
+      }
+    }
+
+    return uniqueByBucket.slice(0, 5);
+  }, [specialties]);
+
+  const getDoctorsForSpecialty = (spec: SpecialtyDisplayItem) => {
+    const targetBucket = normalizeSpecialtyBucket(
+      spec.id,
+      `${spec.name?.ar || ''} ${spec.name?.en || ''}`
+    );
+    const map = new Map<string, (typeof doctors)[number]>();
+
+    for (const doc of doctors) {
+      const byId = doc.specialtyId === spec.id;
+      const docBucket = normalizeSpecialtyBucket(doc.specialtyId || '', '');
+      const byBucket = docBucket === targetBucket;
+
+      if (byId || byBucket) {
+        map.set(doc.id, doc);
+      }
+    }
+
+    return Array.from(map.values());
+  };
 
   const handleToggleThemeClick = () => {
     const nextDark = !darkModeActive;
@@ -329,14 +453,25 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
     onToggleTheme?.();
   };
 
+  const handleLanguageSelect = (targetLang: 'ar' | 'en') => {
+    if (language !== targetLang) {
+      toggleLanguage();
+    }
+  };
+
   const [bookingSpecialtyId, setBookingSpecialtyId] = useState<string>(
-    () => selectedSpecialtyId || specialties[0]?.id || ''
+    () => selectedSpecialtyId || effectiveSpecialties[0]?.id || ''
   );
 
   const filteredDoctors = useMemo(() => {
     if (!bookingSpecialtyId) return doctors;
+    const matchedSpec = effectiveSpecialties.find((s) => s.id === bookingSpecialtyId);
+    if (matchedSpec) {
+      const bySpec = getDoctorsForSpecialty(matchedSpec);
+      if (bySpec.length > 0) return bySpec;
+    }
     return doctors.filter((d) => d.specialtyId === bookingSpecialtyId);
-  }, [doctors, bookingSpecialtyId]);
+  }, [doctors, bookingSpecialtyId, effectiveSpecialties]);
 
   const [bookingDoctorId, setBookingDoctorId] = useState<string>(
     () => filteredDoctors[0]?.id || ''
@@ -391,8 +526,6 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
   const [adminFullNameAr, setAdminFullNameAr] = useState('');
   const [adminFullNameEn, setAdminFullNameEn] = useState('');
 
-  const isAr = language === 'ar';
-
   const effectiveHasAdmin = localHasAdmin !== null ? localHasAdmin : hasAdminAccount;
   const isAdminPortalWithoutAdmin = selectedEntry?.role === 'ADMIN' && !effectiveHasAdmin;
 
@@ -417,6 +550,14 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
       active = false;
     };
   }, [screen, hasAdminAccount]);
+
+  const openAboutPage = () => {
+    setErrorMsg(null);
+    setScreen('ABOUT');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
 
   const persistBookingSlot = () => {
     try {
@@ -525,7 +666,6 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
   };
 
   const BackIcon = isAr ? ArrowRight : ArrowLeft;
-  const specialtyList = showAllSpecialties ? specialties : specialties.slice(0, 6);
   const triageCount = patients.filter((p) => p.journeyStage === 'TRIAGED').length;
   const confirmedCount = patients.filter((p) => p.journeyStage !== 'BOOKED').length;
 
@@ -554,6 +694,16 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
         background: `linear-gradient(90deg, ${deepBurgundy} 0%, ${midBurgundy} 52%, ${lightBurgundy} 100%)`,
         color: '#ffffff',
         borderColor: borderCol,
+      };
+
+  const institutionalFooterStyle: React.CSSProperties = darkModeActive
+    ? {
+        background: 'linear-gradient(180deg, #1b090f 0%, #0d0608 100%)',
+        borderColor: borderCol,
+      }
+    : {
+        background: `linear-gradient(180deg, ${midBurgundy} 0%, ${deepBurgundy} 100%)`,
+        borderColor: '#3b0814',
       };
 
   const priorityBadgeStyle: React.CSSProperties = {
@@ -614,15 +764,6 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
       labelEn: 'Slot & Booking',
       icon: Wallet,
       href: '#shamcash-section',
-      onClick: () => setScreen('WELCOME'),
-      active: false,
-    },
-    {
-      id: 'about',
-      labelAr: 'نبذة عنا',
-      labelEn: 'About Us',
-      icon: Info,
-      href: '#about-contact-section',
       onClick: () => setScreen('WELCOME'),
       active: false,
     },
@@ -776,12 +917,28 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                 </a>
               );
             })}
+
+            <button
+              type="button"
+              onClick={openAboutPage}
+              style={{
+                color: screen === 'ABOUT' ? accentColor : textSecondary,
+                borderColor: screen === 'ABOUT' ? accentColor : 'transparent',
+              }}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 pb-1 text-xs font-extrabold transition"
+            >
+              <Sparkles
+                style={{ color: screen === 'ABOUT' ? accentColor : textSecondary }}
+                className="h-3.5 w-3.5"
+              />
+              <span>{isAr ? 'نبذة عنا' : 'About Us'}</span>
+            </button>
           </div>
         </div>
       </header>
 
       {screen === 'WELCOME' ? (
-        <main className="mx-auto w-full max-w-7xl flex-1 px-3 pt-3 pb-20 sm:px-6 sm:pt-4">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-3 sm:px-6 sm:py-4">
           <div
             style={{
               backgroundColor: shellBg,
@@ -862,7 +1019,7 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                       {isAr ? 'التخصصات النشطة' : 'Active Specialties'}
                     </div>
                     <div style={{ color: '#ffffff' }} className="mt-0.5 text-base font-black">
-                      {specialties.length}
+                      {effectiveSpecialties.length}
                     </div>
                   </div>
 
@@ -1022,7 +1179,7 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                           style={inputStyle}
                           className="w-full rounded-xl border px-3 py-2 text-xs font-bold"
                         >
-                          {specialties.map((spec) => (
+                          {effectiveSpecialties.map((spec) => (
                             <option key={spec.id} value={spec.id}>
                               {spec.name[language]}
                             </option>
@@ -1194,35 +1351,25 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                           : 'Select a specialty or doctor to update available slots and dates.'}
                       </p>
                     </div>
-                    {specialties.length > 6 && (
-                      <button
-                        type="button"
-                        onClick={() => setShowAllSpecialties((prev) => !prev)}
-                        style={{
-                          backgroundColor: rowTint,
-                          color: textPrimary,
-                          borderColor: borderCol,
-                        }}
-                        className="rounded-lg border px-2.5 py-1 text-xs font-extrabold transition hover:brightness-105"
-                      >
-                        {showAllSpecialties
-                          ? isAr
-                            ? 'عرض الأقل'
-                            : 'Show Less'
-                          : isAr
-                          ? 'عرض الكل'
-                          : 'Show All'}
-                      </button>
-                    )}
+                    <span
+                      style={{
+                        backgroundColor: rowTint,
+                        color: textSecondary,
+                        borderColor: borderCol,
+                      }}
+                      className="rounded-md border px-2 py-0.5 text-[11px] font-extrabold"
+                    >
+                      {isAr ? '5 تخصصات' : '5 Specialties'}
+                    </span>
                   </div>
 
                   <div
                     style={{ borderColor: borderCol }}
                     className="divide-y overflow-hidden rounded-lg border"
                   >
-                    {specialtyList.map((spec, idx) => {
+                    {effectiveSpecialties.map((spec, idx) => {
                       const isSelected = bookingSpecialtyId === spec.id;
-                      const specDoctors = doctors.filter((d) => d.specialtyId === spec.id);
+                      const specDoctors = getDoctorsForSpecialty(spec);
                       return (
                         <div
                           key={spec.id}
@@ -1267,6 +1414,13 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                             <div className="mt-2 flex flex-wrap gap-2">
                               {specDoctors.map((doc) => {
                                 const isDocSelected = selectedDoctor?.id === doc.id;
+                                const docSchedText =
+                                  typeof doc.schedule === 'string'
+                                    ? doc.schedule
+                                    : doc.schedule?.[language] ||
+                                      doc.schedule?.ar ||
+                                      doc.schedule?.en ||
+                                      '';
                                 return (
                                   <button
                                     key={doc.id}
@@ -1290,8 +1444,12 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                                   >
                                     <Clock className="h-3.5 w-3.5" />
                                     <span>{doc.name[language]}</span>
-                                    <span>•</span>
-                                    <span>{doc.schedule[language]}</span>
+                                    {docSchedText && (
+                                      <>
+                                        <span>•</span>
+                                        <span>{docSchedText}</span>
+                                      </>
+                                    )}
                                   </button>
                                 );
                               })}
@@ -1369,401 +1527,585 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                 })}
               </div>
             </section>
+          </div>
 
-            <section id="about-contact-section" className="p-4 sm:p-5">
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <div
-                  style={{
-                    backgroundColor: panelBg,
-                    borderColor: borderCol,
-                  }}
-                  className="flex flex-col justify-between rounded-xl border p-4 sm:p-5"
-                >
-                  <div>
-                    <div className="mb-3 flex items-center gap-2.5">
-                      <span
-                        style={primaryActionBtnStyle}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white"
-                      >
-                        <Info className="h-4 w-4" />
-                      </span>
-                      <div>
-                        <h2 style={{ color: textPrimary }} className="text-sm font-black sm:text-base">
-                          {isAr ? 'نبذة عنا' : 'About Us'}
-                        </h2>
-                        <p style={{ color: textMuted }} className="text-[11px] font-semibold">
-                          {isAr ? CENTER_INFO.name.ar : CENTER_INFO.name.en}
-                        </p>
-                      </div>
-                    </div>
-
-                    <p
-                      style={{ color: textSecondary }}
-                      className="text-xs font-semibold leading-relaxed"
-                    >
-                      {isAr
-                        ? 'مركز طبي تخصصي متكامل يضم نخبة من الأطباء الاستشاريين والأخصائيين في مجالات متعددة، يهدف إلى تقديم رعاية صحية دقيقة ومتابعة مستمرة لرحلة المريض من لحظة الحجز وحتى التعافي التام.'
-                        : 'An integrated multi-specialty medical center featuring experienced physicians dedicated to delivering accurate care and seamless patient journey tracking from booking to full recovery.'}
-                    </p>
-
-                    <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {[
-                        isAr ? 'كادر طبي واستشاري مؤهل' : 'Qualified specialist team',
-                        isAr ? 'فرز وتمريض ومتابعة حيوية' : 'Live triage & vitals tracking',
-                        isAr ? 'حجز مواعيد إلكتروني سريع' : 'Fast online appointment booking',
-                        isAr ? 'سجل طبي وتقارير متكاملة' : 'Complete medical records & reports',
-                      ].map((point) => (
-                        <div
-                          key={point}
-                          style={{ backgroundColor: shellBg, borderColor: borderCol }}
-                          className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold"
-                        >
-                          <CheckCircle2 style={{ color: accentColor }} className="h-3.5 w-3.5 shrink-0" />
-                          <span style={{ color: textPrimary }}>{point}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+          <footer
+            id="footer-contact"
+            style={institutionalFooterStyle}
+            className="mt-4 overflow-hidden rounded-2xl border text-white shadow-lg"
+          >
+            <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-5 py-7 sm:grid-cols-2 lg:grid-cols-12">
+              <div
+                className={`flex flex-col items-center justify-between gap-3 lg:col-span-3 ${
+                  isAr
+                    ? 'lg:order-1 lg:border-e lg:border-white/20 lg:pe-5'
+                    : 'lg:order-4 lg:border-s lg:border-white/20 lg:ps-5'
+                }`}
+              >
+                <div className="flex w-full items-center justify-start gap-1.5">
+                  <Globe className="h-3.5 w-3.5 text-[#f9dce2]" />
+                  <select
+                    aria-label={isAr ? 'اختيار اللغة' : 'Select Language'}
+                    value={language}
+                    onChange={(e) => handleLanguageSelect(e.target.value as 'ar' | 'en')}
+                    className="rounded-md border border-white/30 bg-[#2b0812] px-2.5 py-1 text-xs font-bold text-white outline-none"
+                  >
+                    <option value="ar">العربية</option>
+                    <option value="en">English</option>
+                  </select>
                 </div>
 
-                <div
-                  style={{
-                    backgroundColor: panelBg,
-                    borderColor: borderCol,
-                  }}
-                  className="flex flex-col justify-between rounded-xl border p-4 sm:p-5"
-                >
-                  <div>
-                    <div className="mb-3 flex items-center gap-2.5">
-                      <span
-                        style={primaryActionBtnStyle}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white"
-                      >
-                        <Phone className="h-4 w-4" />
-                      </span>
-                      <div>
-                        <h2 style={{ color: textPrimary }} className="text-sm font-black sm:text-base">
-                          {isAr ? 'تواصل معنا' : 'Contact Us'}
-                        </h2>
-                        <p style={{ color: textMuted }} className="text-[11px] font-semibold">
-                          {isAr
-                            ? 'نستقبل استفساراتكم وحجوزاتكم خلال أوقات الدوام الرسمي'
-                            : 'We welcome your inquiries and bookings during working hours'}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                      <a
-                        href="tel:0991343556"
-                        style={{ backgroundColor: shellBg, borderColor: borderCol }}
-                        className="flex items-start gap-2.5 rounded-lg border p-3 transition hover:brightness-95"
-                      >
-                        <Phone style={{ color: accentColor }} className="mt-0.5 h-4 w-4 shrink-0" />
-                        <div>
-                          <div style={{ color: textMuted }} className="text-[11px] font-bold">
-                            {isAr ? 'الهاتف / الاستقبال' : 'Phone / Reception'}
-                          </div>
-                          <div
-                            dir="ltr"
-                            style={{ color: textPrimary }}
-                            className="mt-0.5 text-xs font-black"
-                          >
-                            0991343556
-                          </div>
-                        </div>
-                      </a>
-
-                      <a
-                        href="https://wa.me/963991343556"
-                        target="_blank"
-                        rel="noreferrer"
-                        style={{ backgroundColor: shellBg, borderColor: borderCol }}
-                        className="flex items-start gap-2.5 rounded-lg border p-3 transition hover:brightness-95"
-                      >
-                        <MessageCircle style={{ color: accentColor }} className="mt-0.5 h-4 w-4 shrink-0" />
-                        <div>
-                          <div style={{ color: textMuted }} className="text-[11px] font-bold">
-                            {isAr ? 'واتساب للحجوزات' : 'WhatsApp Booking'}
-                          </div>
-                          <div
-                            dir="ltr"
-                            style={{ color: textPrimary }}
-                            className="mt-0.5 text-xs font-black"
-                          >
-                            0991343556
-                          </div>
-                        </div>
-                      </a>
-
-                      <div
-                        style={{ backgroundColor: shellBg, borderColor: borderCol }}
-                        className="flex items-start gap-2.5 rounded-lg border p-3"
-                      >
-                        <MapPin style={{ color: accentColor }} className="mt-0.5 h-4 w-4 shrink-0" />
-                        <div>
-                          <div style={{ color: textMuted }} className="text-[11px] font-bold">
-                            {isAr ? 'العنوان' : 'Location'}
-                          </div>
-                          <div style={{ color: textPrimary }} className="mt-0.5 text-xs font-black">
-                            {isAr ? 'سوريا — درعا / بصرى الشام' : 'Syria — Daraa / Bosra'}
-                          </div>
-                        </div>
-                      </div>
-
-                      <a
-                        href="mailto:dr_ruba_center@gmail.com"
-                        style={{ backgroundColor: shellBg, borderColor: borderCol }}
-                        className="flex items-start gap-2.5 rounded-lg border p-3 transition hover:brightness-95"
-                      >
-                        <Mail style={{ color: accentColor }} className="mt-0.5 h-4 w-4 shrink-0" />
-                        <div>
-                          <div style={{ color: textMuted }} className="text-[11px] font-bold">
-                            {isAr ? 'البريد الإلكتروني' : 'Email'}
-                          </div>
-                          <div
-                            dir="ltr"
-                            style={{ color: textPrimary }}
-                            className="mt-0.5 break-all text-xs font-black"
-                          >
-                            dr_ruba_center@gmail.com
-                          </div>
-                        </div>
-                      </a>
-                    </div>
-
-                    <div
-                      style={{ backgroundColor: shellBg, borderColor: borderCol }}
-                      className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-bold"
-                    >
-                      <span className="inline-flex items-center gap-1.5" style={{ color: textMuted }}>
-                        <Clock style={{ color: accentColor }} className="h-3.5 w-3.5" />
-                        <span>{isAr ? 'أوقات الدوام:' : 'Working Hours:'}</span>
-                      </span>
-                      <span style={{ color: textPrimary }} className="font-black">
-                        {isAr ? 'السبت – الخميس | 9:00 ص – 8:00 م' : 'Sat – Thu | 9:00 AM – 8:00 PM'}
-                      </span>
-                    </div>
+                <div className="flex flex-col items-center text-center">
+                  <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-white/30 bg-white p-1.5 shadow-md">
+                    <img
+                      src={CENTER_LOGO_IMG}
+                      alt={CENTER_INFO.name[language]}
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
+                  <div className="mt-2 text-sm font-black text-white">
+                    {CENTER_INFO.name[language]}
+                  </div>
+                  <div className="mt-0.5 text-[11px] font-semibold text-[#f9dce2]">
+                    {isAr
+                      ? 'إشراف عام وإدارة طبية متكاملة'
+                      : 'Integrated Clinical Management'}
                   </div>
                 </div>
               </div>
-            </section>
-          </div>
+
+              <div
+                className={`space-y-2.5 lg:col-span-3 ${
+                  isAr
+                    ? 'lg:order-2 lg:border-e lg:border-white/20 lg:pe-5'
+                    : 'lg:order-3 lg:border-s lg:border-white/20 lg:ps-5'
+                }`}
+              >
+                <h3 className="border-b border-white/20 pb-1.5 text-xs font-black text-[#f9dce2]">
+                  {isAr ? 'معلومات التواصل' : 'Contact Details'}
+                </h3>
+                <div className="space-y-2 text-xs font-semibold text-white/90">
+                  <div className="flex items-start gap-2">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#f9dce2]" />
+                    <span>{isAr ? 'سوريا — درعا / بصرى الشام' : 'Syria — Daraa / Bosra'}</span>
+                  </div>
+                  <a
+                    href="mailto:dr_ruba_center@gmail.com"
+                    className="flex items-center gap-2 transition hover:text-[#f9dce2]"
+                  >
+                    <Mail className="h-4 w-4 shrink-0 text-[#f9dce2]" />
+                    <span dir="ltr" className="break-all">
+                      dr_ruba_center@gmail.com
+                    </span>
+                  </a>
+                  <a
+                    href="tel:0991343556"
+                    className="flex items-center gap-2 transition hover:text-[#f9dce2]"
+                  >
+                    <Phone className="h-4 w-4 shrink-0 text-[#f9dce2]" />
+                    <span dir="ltr">{isAr ? 'اتصال: 0991343556' : 'Call: 0991343556'}</span>
+                  </a>
+                  <a
+                    href="https://wa.me/963991343556"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-2 transition hover:text-[#f9dce2]"
+                  >
+                    <MessageCircle className="h-4 w-4 shrink-0 text-[#f9dce2]" />
+                    <span dir="ltr">
+                      {isAr ? 'واتساب: +963991343556' : 'WhatsApp: +963991343556'}
+                    </span>
+                  </a>
+                </div>
+
+                <div className="flex items-center gap-2 pt-1.5">
+                  <a
+                    href="https://www.facebook.com/share/1A4wuVUJRi/"
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="Facebook"
+                    className="flex h-8 w-8 items-center justify-center rounded-md bg-white/15 text-white transition hover:bg-white/25"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+                      <path d="M13.5 22v-8.2h2.7l.4-3.2h-3.1V8.5c0-.9.3-1.6 1.6-1.6h1.7V4.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.3H8v3.2h2.8V22h2.7z" />
+                    </svg>
+                  </a>
+                  <a
+                    href="https://www.instagram.com/drrubaalmokdad?bqrl=MWE3MW9zdXN3M3UycQ=="
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="Instagram"
+                    className="flex h-8 w-8 items-center justify-center rounded-md bg-white/15 text-white transition hover:bg-white/25"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-4 w-4 stroke-current"
+                      fill="none"
+                      strokeWidth="2.1"
+                      aria-hidden="true"
+                    >
+                      <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
+                      <circle cx="12" cy="12" r="3.8" />
+                      <circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none" />
+                    </svg>
+                  </a>
+                  <a
+                    href="https://wa.me/963991343556"
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="WhatsApp"
+                    className="flex h-8 w-8 items-center justify-center rounded-md bg-white/15 text-white transition hover:bg-white/25"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                  </a>
+                  <a
+                    href="tel:+963991343556"
+                    aria-label="Phone"
+                    className="flex h-8 w-8 items-center justify-center rounded-md bg-white/15 text-white transition hover:bg-white/25"
+                  >
+                    <Phone className="h-4 w-4" />
+                  </a>
+                </div>
+              </div>
+
+              <div className={`space-y-2 lg:col-span-3 ${isAr ? 'lg:order-3' : 'lg:order-2'}`}>
+                <h3 className="border-b border-white/20 pb-1.5 text-xs font-black text-[#f9dce2]">
+                  {isAr ? 'روابط المركز' : 'Center Links'}
+                </h3>
+                <ul className="space-y-1.5 text-xs font-semibold text-white/90">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={openAboutPage}
+                      className="transition hover:text-[#f9dce2] hover:underline"
+                    >
+                      {isAr ? 'نبذة عنا' : 'About Us'}
+                    </button>
+                  </li>
+                  <li>
+                    <a
+                      href="#specialties-doctors"
+                      className="transition hover:text-[#f9dce2] hover:underline"
+                    >
+                      {isAr ? 'التخصصات والأطباء' : 'Specialties & Doctors'}
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="#journey-section"
+                      className="transition hover:text-[#f9dce2] hover:underline"
+                    >
+                      {isAr ? 'رحلة المريض' : 'Patient Journey'}
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="#shamcash-section"
+                      className="transition hover:text-[#f9dce2] hover:underline"
+                    >
+                      {isAr ? 'تحديد الموعد والحجز' : 'Slot & Booking'}
+                    </a>
+                  </li>
+                </ul>
+              </div>
+
+              <div className={`space-y-2 lg:col-span-3 ${isAr ? 'lg:order-4' : 'lg:order-1'}`}>
+                <h3 className="border-b border-white/20 pb-1.5 text-xs font-black text-[#f9dce2]">
+                  {isAr ? 'بوابات النظام' : 'System Portals'}
+                </h3>
+                <ul className="space-y-1.5 text-xs font-semibold text-white/90">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => openDirectRolePage(PATIENT_OPTION)}
+                      className="transition hover:text-[#f9dce2] hover:underline"
+                    >
+                      {isAr ? 'بوابة المريض والحجز' : 'Patient Portal'}
+                    </button>
+                  </li>
+                  {STAFF_PORTALS.map((portal) => (
+                    <li key={portal.role}>
+                      <button
+                        type="button"
+                        onClick={() => openDirectRolePage(portal)}
+                        className="transition hover:text-[#f9dce2] hover:underline"
+                      >
+                        {isAr ? portal.labelAr : portal.labelEn}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="border-t border-white/15 bg-black/25 px-4 py-2.5 text-center text-[11px] font-semibold text-[#f9dce2]">
+              {isAr
+                ? `جميع الحقوق محفوظة © ${new Date().getFullYear()} — ${CENTER_INFO.name.ar}`
+                : `All rights reserved © ${new Date().getFullYear()} — ${CENTER_INFO.name.en}`}
+            </div>
+          </footer>
         </main>
-      ) : (
-        <main className="flex w-full flex-1 items-center justify-center px-4 pt-6 pb-20 sm:px-6">
+      ) : screen === 'ABOUT' ? (
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6">
           <div
             style={{
               backgroundColor: shellBg,
               borderColor: borderCol,
             }}
-            className="w-full max-w-md overflow-hidden rounded-2xl border shadow-xl"
+            className="overflow-hidden rounded-2xl border shadow-xl"
           >
-            <div style={heroSurfaceStyle} className="flex items-center justify-between p-4">
-              <div className="flex items-center gap-2.5">
-                <img
-                  src={CENTER_LOGO_IMG}
-                  alt={CENTER_INFO.name[language]}
-                  className="center-brand-logo h-9 w-9 rounded-lg border border-white/30 bg-white p-0.5 object-contain"
-                />
+            <div
+              style={heroSurfaceStyle}
+              className="flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6"
+            >
+              <div className="flex items-center gap-3">
+                <div
+                  style={priorityBadgeStyle}
+                  className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border p-1.5"
+                >
+                  <img
+                    src={CENTER_LOGO_IMG}
+                    alt={CENTER_INFO.name[language]}
+                    className="h-full w-full object-contain"
+                  />
+                </div>
                 <div>
-                  <div className="text-sm font-black text-white">
-                    {selectedEntry
-                      ? isAr
-                        ? selectedEntry.labelAr
-                        : selectedEntry.labelEn
-                      : ''}
-                  </div>
-                  <div style={{ color: '#fdf2f4' }} className="text-xs font-semibold">
-                    {isAr ? 'تسجيل الدخول إلى النظام' : 'System Sign In'}
-                  </div>
+                  <h1 className="text-lg font-black text-white sm:text-xl">
+                    {isAr ? 'نبذة عنا' : 'About Us'}
+                  </h1>
+                  <p className="mt-0.5 text-xs font-semibold text-[#f9dce2]">
+                    {CENTER_INFO.name[language]}
+                  </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setScreen('WELCOME');
-                  setErrorMsg(null);
-                }}
-                style={
-                  darkModeActive
-                    ? {
-                        backgroundColor: '#000000',
-                        color: '#f9dce2',
-                      }
-                    : {
-                        backgroundColor: '#ffffff',
-                        color: deepBurgundy,
-                      }
-                }
-                className="rounded-lg px-2.5 py-1 text-xs font-black transition hover:brightness-105"
-              >
-                {isAr ? 'رجوع' : 'Back'}
-              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openDirectRolePage(PATIENT_OPTION)}
+                  className="rounded-lg bg-white px-3.5 py-2 text-xs font-black text-[#4a0e1c] transition hover:brightness-95"
+                >
+                  {isAr ? 'حجز موعد' : 'Book Appointment'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScreen('WELCOME')}
+                  className="rounded-lg border border-white/30 bg-black/25 px-3.5 py-2 text-xs font-black text-white transition hover:bg-black/40"
+                >
+                  {isAr ? 'العودة للرئيسية' : 'Back to Home'}
+                </button>
+              </div>
             </div>
 
-            <form onSubmit={handleLoginSubmit} className="space-y-4 p-5 sm:p-6">
-              {isAdminPortalWithoutAdmin && isRegisterAdminMode && (
-                <>
-                  <div>
-                    <label
-                      style={{ color: textPrimary }}
-                      className="mb-1 block text-xs font-black"
-                    >
-                      {isAr ? 'الاسم الكامل للمدير (عربي)' : 'Admin Full Name (AR)'}
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={adminFullNameAr}
-                      onChange={(e) => setAdminFullNameAr(e.target.value)}
-                      placeholder={isAr ? 'أدخل الاسم الكامل' : 'Enter full name'}
-                      style={inputStyle}
-                      className="w-full rounded-lg border px-3 py-2 text-xs font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      style={{ color: textPrimary }}
-                      className="mb-1 block text-xs font-black"
-                    >
-                      {isAr ? 'الاسم الكامل للمدير (إنجليزي)' : 'Admin Full Name (EN)'}
-                    </label>
-                    <input
-                      type="text"
-                      value={adminFullNameEn}
-                      onChange={(e) => setAdminFullNameEn(e.target.value)}
-                      placeholder="Full Name (EN)"
-                      style={inputStyle}
-                      className="w-full rounded-lg border px-3 py-2 text-xs font-bold"
-                    />
-                  </div>
-                </>
-              )}
-
-              <div>
-                <label
-                  style={{ color: textPrimary }}
-                  className="mb-1 flex items-center gap-1.5 text-xs font-black"
+            <div className="space-y-5 p-5 sm:p-7">
+              <div
+                style={{ backgroundColor: panelBg, borderColor: borderCol }}
+                className="rounded-xl border p-4 sm:p-5"
+              >
+                <h2 style={{ color: textPrimary }} className="text-sm font-black sm:text-base">
+                  {isAr ? 'من نحن' : 'Who We Are'}
+                </h2>
+                <p
+                  style={{ color: textSecondary }}
+                  className="mt-2 text-xs font-semibold leading-relaxed sm:text-sm"
                 >
-                  <User style={{ color: accentColor }} className="h-3.5 w-3.5" />
-                  <span>{isAr ? 'اسم المستخدم' : 'Username'}</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  autoFocus
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder={isAr ? 'أدخل اسم المستخدم' : 'Enter username'}
-                  style={inputStyle}
-                  className="w-full rounded-lg border px-3 py-2 text-xs font-bold"
-                />
+                  {isAr
+                    ? 'مركز طبي تخصصي متكامل يضم نخبة من الأطباء الاستشاريين والأخصائيين في مجالات متعددة، يهدف إلى تقديم رعاية صحية دقيقة ومتابعة مستمرة لرحلة المريض من لحظة الحجز وتأكيد الدفع وحتى الفرز والمعاينة والتعافي التام.'
+                    : 'An integrated multi-specialty medical center featuring experienced physicians dedicated to delivering accurate care and seamless patient journey tracking from booking and deposit confirmation to triage, consultation, and full recovery.'}
+                </p>
               </div>
 
-              <div>
-                <label
-                  style={{ color: textPrimary }}
-                  className="mb-1 flex items-center gap-1.5 text-xs font-black"
-                >
-                  <KeyRound style={{ color: accentColor }} className="h-3.5 w-3.5" />
-                  <span>{isAr ? 'كلمة المرور' : 'Password'}</span>
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  style={inputStyle}
-                  className="w-full rounded-lg border px-3 py-2 text-xs font-bold"
-                />
-              </div>
-
-              {errorMsg && (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div
+                  style={{ backgroundColor: shellBg, borderColor: borderCol }}
+                  className="rounded-xl border p-4"
+                >
+                  <div className="flex items-center gap-2">
+                    <Award style={{ color: accentColor }} className="h-4 w-4" />
+                    <h3 style={{ color: textPrimary }} className="text-sm font-black">
+                      {isAr ? 'رؤيتنا' : 'Our Vision'}
+                    </h3>
+                  </div>
+                  <p
+                    style={{ color: textMuted }}
+                    className="mt-2 text-xs font-semibold leading-relaxed"
+                  >
+                    {isAr
+                      ? 'أن نكون المرجع الطبي الأكثر موثوقية في تقديم الرعاية التخصصية الرقمية والسريرية وفق أعلى معايير الجودة والسلامة.'
+                      : 'To be the most trusted medical reference for clinical and digital specialty care under the highest safety standards.'}
+                  </p>
+                </div>
+
+                <div
+                  style={{ backgroundColor: shellBg, borderColor: borderCol }}
+                  className="rounded-xl border p-4"
+                >
+                  <div className="flex items-center gap-2">
+                    <Sparkles style={{ color: accentColor }} className="h-4 w-4" />
+                    <h3 style={{ color: textPrimary }} className="text-sm font-black">
+                      {isAr ? 'رسالتنا' : 'Our Mission'}
+                    </h3>
+                  </div>
+                  <p
+                    style={{ color: textMuted }}
+                    className="mt-2 text-xs font-semibold leading-relaxed"
+                  >
+                    {isAr
+                      ? 'تسهيل وصول المريض للطبيب المناسب، وتوثيق كل مرحلة علاجية بدقة وشفافية مع كادر تمريضي وإداري متعاون.'
+                      : 'Connecting patients with the right specialists and documenting every care stage transparently.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {[
+                  isAr ? 'كادر طبي واستشاري مؤهل' : 'Qualified specialist team',
+                  isAr ? 'فرز وتمريض ومتابعة حيوية' : 'Live triage & vitals tracking',
+                  isAr ? 'حجز مواعيد إلكتروني سريع' : 'Fast online appointment booking',
+                  isAr ? 'سجل طبي وتقارير متكاملة' : 'Complete medical records & reports',
+                ].map((point) => (
+                  <div
+                    key={point}
+                    style={{ backgroundColor: panelBg, borderColor: borderCol }}
+                    className="flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-bold"
+                  >
+                    <CheckCircle2 style={{ color: accentColor }} className="h-4 w-4 shrink-0" />
+                    <span style={{ color: textPrimary }}>{point}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div
+                style={{ backgroundColor: panelBg, borderColor: borderCol }}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs font-bold"
+              >
+                <span className="inline-flex items-center gap-1.5" style={{ color: textMuted }}>
+                  <Clock style={{ color: accentColor }} className="h-4 w-4" />
+                  <span>{isAr ? 'أوقات الدوام الرسمي:' : 'Working Hours:'}</span>
+                </span>
+                <span style={{ color: textPrimary }} className="font-black">
+                  {isAr ? 'السبت – الخميس | 9:00 ص – 8:00 م' : 'Sat – Thu | 9:00 AM – 8:00 PM'}
+                </span>
+              </div>
+            </div>
+          </div>
+        </main>
+      ) : (
+        <div className="flex flex-1 flex-col justify-between">
+          <main className="flex w-full flex-1 items-center justify-center px-4 py-8 sm:px-6">
+            <div
+              style={{
+                backgroundColor: shellBg,
+                borderColor: borderCol,
+              }}
+              className="w-full max-w-md overflow-hidden rounded-2xl border shadow-xl"
+            >
+              <div style={heroSurfaceStyle} className="flex items-center justify-between p-4">
+                <div className="flex items-center gap-2.5">
+                  <img
+                    src={CENTER_LOGO_IMG}
+                    alt={CENTER_INFO.name[language]}
+                    className="center-brand-logo h-9 w-9 rounded-lg border border-white/30 bg-white p-0.5 object-contain"
+                  />
+                  <div>
+                    <div className="text-sm font-black text-white">
+                      {selectedEntry
+                        ? isAr
+                          ? selectedEntry.labelAr
+                          : selectedEntry.labelEn
+                        : ''}
+                    </div>
+                    <div style={{ color: '#fdf2f4' }} className="text-xs font-semibold">
+                      {isAr ? 'تسجيل الدخول إلى النظام' : 'System Sign In'}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScreen('WELCOME');
+                    setErrorMsg(null);
+                  }}
                   style={
                     darkModeActive
                       ? {
-                          backgroundColor: 'rgba(127, 29, 29, 0.45)',
-                          borderColor: '#f87171',
-                          color: '#fecaca',
+                          backgroundColor: '#000000',
+                          color: '#f9dce2',
                         }
                       : {
-                          backgroundColor: '#fee2e2',
-                          borderColor: '#dc2626',
-                          color: '#7f1d1d',
+                          backgroundColor: '#ffffff',
+                          color: deepBurgundy,
                         }
                   }
-                  className="rounded-lg border px-3.5 py-2.5 text-xs font-black"
+                  className="rounded-lg px-2.5 py-1 text-xs font-black transition hover:brightness-105"
                 >
-                  {errorMsg}
-                </div>
-              )}
+                  {isAr ? 'رجوع' : 'Back'}
+                </button>
+              </div>
 
-              <button
-                type="submit"
-                disabled={submitting}
-                style={primaryActionBtnStyle}
-                className="flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-black transition hover:brightness-105 disabled:opacity-60"
-              >
-                <Lock className="h-4 w-4" />
-                <span>
-                  {submitting
-                    ? isAr
-                      ? 'جاري المعالجة...'
-                      : 'Processing...'
-                    : isAdminPortalWithoutAdmin && isRegisterAdminMode
-                    ? isAr
-                      ? 'إنشاء حساب المدير والدخول'
-                      : 'Create Admin & Sign In'
-                    : isAr
-                    ? 'دخول إلى البوابة'
-                    : 'Sign In'}
-                </span>
-              </button>
+              <form onSubmit={handleLoginSubmit} className="space-y-4 p-5 sm:p-6">
+                {isAdminPortalWithoutAdmin && isRegisterAdminMode && (
+                  <>
+                    <div>
+                      <label
+                        style={{ color: textPrimary }}
+                        className="mb-1 block text-xs font-black"
+                      >
+                        {isAr ? 'الاسم الكامل للمدير (عربي)' : 'Admin Full Name (AR)'}
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={adminFullNameAr}
+                        onChange={(e) => setAdminFullNameAr(e.target.value)}
+                        placeholder={isAr ? 'أدخل الاسم الكامل' : 'Enter full name'}
+                        style={inputStyle}
+                        className="w-full rounded-lg border px-3 py-2 text-xs font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        style={{ color: textPrimary }}
+                        className="mb-1 block text-xs font-black"
+                      >
+                        {isAr ? 'الاسم الكامل للمدير (إنجليزي)' : 'Admin Full Name (EN)'}
+                      </label>
+                      <input
+                        type="text"
+                        value={adminFullNameEn}
+                        onChange={(e) => setAdminFullNameEn(e.target.value)}
+                        placeholder="Full Name (EN)"
+                        style={inputStyle}
+                        className="w-full rounded-lg border px-3 py-2 text-xs font-bold"
+                      />
+                    </div>
+                  </>
+                )}
 
-              {isAdminPortalWithoutAdmin && (
-                <div className="pt-1 text-center">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setErrorMsg(null);
-                      setIsRegisterAdminMode((prev) => !prev);
-                    }}
-                    style={{ color: accentColor }}
-                    className="text-xs font-black hover:underline"
+                <div>
+                  <label
+                    style={{ color: textPrimary }}
+                    className="mb-1 flex items-center gap-1.5 text-xs font-black"
                   >
-                    {isRegisterAdminMode
-                      ? isAr
-                        ? 'العودة إلى تسجيل الدخول'
-                        : 'Back to Sign In'
-                      : isAr
-                      ? 'لا يوجد حساب مدير بعد؟ إعداد حساب المدير الأول'
-                      : 'No admin yet? Setup first director account'}
-                  </button>
+                    <User style={{ color: accentColor }} className="h-3.5 w-3.5" />
+                    <span>{isAr ? 'اسم المستخدم' : 'Username'}</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder={isAr ? 'أدخل اسم المستخدم' : 'Enter username'}
+                    style={inputStyle}
+                    className="w-full rounded-lg border px-3 py-2 text-xs font-bold"
+                  />
                 </div>
-              )}
-            </form>
-          </div>
-        </main>
+
+                <div>
+                  <label
+                    style={{ color: textPrimary }}
+                    className="mb-1 flex items-center gap-1.5 text-xs font-black"
+                  >
+                    <KeyRound style={{ color: accentColor }} className="h-3.5 w-3.5" />
+                    <span>{isAr ? 'كلمة المرور' : 'Password'}</span>
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    style={inputStyle}
+                    className="w-full rounded-lg border px-3 py-2 text-xs font-bold"
+                  />
+                </div>
+
+                {errorMsg && (
+                  <div
+                    style={
+                      darkModeActive
+                        ? {
+                            backgroundColor: 'rgba(127, 29, 50, 0.45)',
+                            borderColor: '#f87171',
+                            color: '#fecaca',
+                          }
+                        : {
+                            backgroundColor: '#fee2e2',
+                            borderColor: '#dc2626',
+                            color: '#7f1d1d',
+                          }
+                    }
+                    className="rounded-lg border px-3.5 py-2.5 text-xs font-black"
+                  >
+                    {errorMsg}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  style={primaryActionBtnStyle}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-black transition hover:brightness-105 disabled:opacity-60"
+                >
+                  <Lock className="h-4 w-4" />
+                  <span>
+                    {submitting
+                      ? isAr
+                        ? 'جاري المعالجة...'
+                        : 'Processing...'
+                      : isAdminPortalWithoutAdmin && isRegisterAdminMode
+                      ? isAr
+                        ? 'إنشاء حساب المدير والدخول'
+                        : 'Create Admin & Sign In'
+                      : isAr
+                      ? 'دخول إلى البوابة'
+                      : 'Sign In'}
+                  </span>
+                </button>
+
+                {isAdminPortalWithoutAdmin && (
+                  <div className="pt-1 text-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setIsRegisterAdminMode((prev) => !prev);
+                      }}
+                      style={{ color: accentColor }}
+                      className="text-xs font-black hover:underline"
+                    >
+                      {isRegisterAdminMode
+                        ? isAr
+                          ? 'العودة إلى تسجيل الدخول'
+                          : 'Back to Sign In'
+                        : isAr
+                        ? 'لا يوجد حساب مدير بعد؟ إعداد حساب المدير الأول'
+                        : 'No admin yet? Setup first director account'}
+                    </button>
+                  </div>
+                )}
+              </form>
+            </div>
+          </main>
+
+          <footer
+            style={institutionalFooterStyle}
+            className="mt-auto w-full border-t px-4 py-3 text-center text-white"
+          >
+            <div className="text-xs font-black sm:text-sm">
+              {CENTER_INFO.name[language]}
+            </div>
+            <div className="mt-0.5 text-[11px] font-semibold text-[#f9dce2]">
+              {isAr
+                ? 'إشراف عام وإدارة طبية متكاملة'
+                : 'Integrated Clinical Management & Supervision'}
+            </div>
+          </footer>
+        </div>
       )}
 
-      {screen === 'WELCOME' && <FloatingSocialBar isAr={isAr} />}
-
-      <footer
-        style={heroSurfaceStyle}
-        className="fixed inset-x-0 bottom-0 z-30 w-full border-t px-4 py-2.5 text-center shadow-lg"
-      >
-        <div className="text-xs font-black text-white sm:text-sm">
-          {CENTER_INFO.name[language]}
-        </div>
-        <div className="mt-0.5 text-[11px] font-semibold text-[#f9dce2]">
-          {isAr
-            ? 'إشراف عام وإدارة طبية متكاملة'
-            : 'Integrated Clinical Management & Supervision'}
-        </div>
-      </footer>
+      {(screen === 'WELCOME' || screen === 'ABOUT') && <FloatingSocialBar isAr={isAr} />}
     </div>
   );
 };

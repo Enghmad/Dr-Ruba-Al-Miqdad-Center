@@ -446,55 +446,55 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
   const triageCount = patients.filter((p) => p.journeyStage === 'TRIAGED').length;
   const confirmedCount = patients.filter((p) => p.journeyStage !== 'BOOKED').length;
 
-  const midOrange = '#f97316';
-  const warmOrange = '#ea580c';
-  const brightOrange = '#fb923c';
+  const deepBurgundy = '#4a0e1c';
+  const midBurgundy = '#7f1d32';
+  const lightBurgundy = '#a8324c';
 
   const outerBg = darkModeActive ? '#000000' : '#e2e8f0';
   const shellBg = darkModeActive ? '#121212' : '#ffffff';
-  const panelBg = darkModeActive ? '#171717' : '#fff7ed';
-  const rowTint = darkModeActive ? '#0a0a0a' : '#fff7ed';
-  const borderCol = darkModeActive ? '#262626' : '#fed7aa';
+  const panelBg = darkModeActive ? '#171717' : '#fdf2f4';
+  const rowTint = darkModeActive ? '#0a0a0a' : '#fdf2f4';
+  const borderCol = darkModeActive ? '#262626' : '#e3a7b5';
 
   const textPrimary = darkModeActive ? '#fafafa' : '#0f172a';
   const textSecondary = darkModeActive ? '#e5e5e5' : '#1e293b';
   const textMuted = darkModeActive ? '#a3a3a3' : '#334155';
-  const accentColor = darkModeActive ? '#fb923c' : warmOrange;
+  const accentColor = darkModeActive ? '#e3a7b5' : midBurgundy;
 
   const heroSurfaceStyle: React.CSSProperties = darkModeActive
     ? {
-        background: 'linear-gradient(90deg, #0a0a0a 0%, #171717 55%, #2a1205 100%)',
+        background: 'linear-gradient(90deg, #0a0a0a 0%, #171717 55%, #2b0d16 100%)',
         color: '#fafafa',
         borderColor: borderCol,
       }
     : {
-        background: `linear-gradient(90deg, ${warmOrange} 0%, ${midOrange} 52%, ${brightOrange} 100%)`,
+        background: `linear-gradient(90deg, ${deepBurgundy} 0%, ${midBurgundy} 52%, ${lightBurgundy} 100%)`,
         color: '#ffffff',
         borderColor: borderCol,
       };
 
   const priorityBadgeStyle: React.CSSProperties = {
     backgroundColor: darkModeActive ? '#000000' : '#ffffff',
-    borderColor: darkModeActive ? '#262626' : '#fed7aa',
+    borderColor: darkModeActive ? '#262626' : '#e3a7b5',
   };
 
   const primaryActionBtnStyle: React.CSSProperties = {
-    backgroundColor: midOrange,
-    backgroundImage: `linear-gradient(90deg, ${warmOrange} 0%, ${midOrange} 55%, ${brightOrange} 100%)`,
-    border: '1px solid #c2410c',
+    backgroundColor: midBurgundy,
+    backgroundImage: `linear-gradient(90deg, ${deepBurgundy} 0%, ${midBurgundy} 55%, ${lightBurgundy} 100%)`,
+    border: '1px solid #3b0814',
     color: '#ffffff',
   };
 
   const themeBtnStyle: React.CSSProperties = darkModeActive
     ? {
         backgroundColor: '#171717',
-        color: '#fdba74',
+        color: '#f9dce2',
         borderColor: '#262626',
       }
     : {
-        backgroundColor: '#fff7ed',
-        color: '#9a3412',
-        borderColor: '#fb923c',
+        backgroundColor: '#fdf2f4',
+        color: '#5c1222',
+        borderColor: '#d89aa8',
       };
 
   const navItems = [
@@ -565,12 +565,12 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
           style={
             darkModeActive
               ? {
-                  background: 'linear-gradient(90deg, #000000 0%, #121212 52%, #1c0d04 100%)',
+                  background: 'linear-gradient(90deg, #000000 0%, #121212 52%, #1f070e 100%)',
                   borderColor: borderCol,
                 }
               : {
-                  background: 'linear-gradient(90deg, #fff7ed 0%, #ffedd5 52%, #fed7aa 100%)',
-                  borderColor: '#fb923c',
+                  background: 'linear-gradient(90deg, #fdf2f4 0%, #f9dce2 52%, #e3a7b5 100%)',
+                  borderColor: '#d89aa8',
                 }
           }
           className="sticky top-0 z-30 border-b"
@@ -590,13 +590,13 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
 
               <div>
                 <div
-                  style={{ color: darkModeActive ? '#fafafa' : '#431407' }}
+                  style={{ color: darkModeActive ? '#fafafa' : '#3b0814' }}
                   className="text-sm font-black sm:text-base"
                 >
                   {CENTER_INFO.name[language]}
                 </div>
                 <div
-                  style={{ color: darkModeActive ? '#fdba74' : '#7c2d12' }}
+                  style={{ color: darkModeActive ? '#e3a7b5' : '#6b1427' }}
                   className="text-xs font-bold"
                 >
                   {isAr ? 'إشراف عام وإدارة طبية متكاملة' : 'Integrated Clinical Management'}
@@ -658,7 +658,7 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
             style={{
               backgroundColor: darkModeActive
                 ? 'rgba(0, 0, 0, 0.85)'
-                : 'rgba(255,247,237,0.75)',
+                : 'rgba(253, 242, 244, 0.78)',
               borderColor: borderCol,
             }}
             className="border-t"
@@ -724,7 +724,7 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                             : 'Our Patient Care is Our Priority'}
                         </h1>
                         <p
-                          style={{ color: darkModeActive ? '#ffedd5' : '#fff7ed' }}
+                          style={{ color: darkModeActive ? '#f9dce2' : '#fdf2f4' }}
                           className="mt-0.5 text-xs font-semibold"
                         >
                           {isAr
@@ -741,13 +741,13 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                         darkModeActive
                           ? {
                               backgroundColor: '#000000',
-                              color: '#fdba74',
-                              borderColor: '#fb923c',
+                              color: '#f9dce2',
+                              borderColor: '#a8324c',
                             }
                           : {
                               backgroundColor: '#ffffff',
-                              color: warmOrange,
-                              borderColor: '#fed7aa',
+                              color: deepBurgundy,
+                              borderColor: '#e3a7b5',
                             }
                       }
                       className="inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-black shadow-xs transition hover:brightness-105"
@@ -762,12 +762,12 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                       style={{
                         backgroundColor: darkModeActive
                           ? 'rgba(0, 0, 0, 0.55)'
-                          : 'rgba(154, 52, 18, 0.45)',
-                        borderColor: 'rgba(255, 237, 213, 0.35)',
+                          : 'rgba(59, 8, 20, 0.45)',
+                        borderColor: 'rgba(249, 220, 226, 0.35)',
                       }}
                       className="rounded-lg border px-3 py-2"
                     >
-                      <div style={{ color: '#fff7ed' }} className="text-xs font-bold">
+                      <div style={{ color: '#fdf2f4' }} className="text-xs font-bold">
                         {isAr ? 'التخصصات النشطة' : 'Active Specialties'}
                       </div>
                       <div style={{ color: '#ffffff' }} className="mt-0.5 text-base font-black">
@@ -779,12 +779,12 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                       style={{
                         backgroundColor: darkModeActive
                           ? 'rgba(0, 0, 0, 0.55)'
-                          : 'rgba(154, 52, 18, 0.45)',
-                        borderColor: 'rgba(255, 237, 213, 0.35)',
+                          : 'rgba(59, 8, 20, 0.45)',
+                        borderColor: 'rgba(249, 220, 226, 0.35)',
                       }}
                       className="rounded-lg border px-3 py-2"
                     >
-                      <div style={{ color: '#fff7ed' }} className="text-xs font-bold">
+                      <div style={{ color: '#fdf2f4' }} className="text-xs font-bold">
                         {isAr ? 'المواعيد المجدولة' : 'Scheduled Visits'}
                       </div>
                       <div style={{ color: '#ffffff' }} className="mt-0.5 text-base font-black">
@@ -796,12 +796,12 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                       style={{
                         backgroundColor: darkModeActive
                           ? 'rgba(0, 0, 0, 0.55)'
-                          : 'rgba(154, 52, 18, 0.45)',
-                        borderColor: 'rgba(255, 237, 213, 0.35)',
+                          : 'rgba(59, 8, 20, 0.45)',
+                        borderColor: 'rgba(249, 220, 226, 0.35)',
                       }}
                       className="rounded-lg border px-3 py-2"
                     >
-                      <div style={{ color: '#fff7ed' }} className="text-xs font-bold">
+                      <div style={{ color: '#fdf2f4' }} className="text-xs font-bold">
                         {isAr ? 'الدفعات المؤكدة' : 'Confirmed Deposits'}
                       </div>
                       <div style={{ color: '#ffffff' }} className="mt-0.5 text-base font-black">
@@ -813,12 +813,12 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                       style={{
                         backgroundColor: darkModeActive
                           ? 'rgba(0, 0, 0, 0.55)'
-                          : 'rgba(154, 52, 18, 0.45)',
-                        borderColor: 'rgba(255, 237, 213, 0.35)',
+                          : 'rgba(59, 8, 20, 0.45)',
+                        borderColor: 'rgba(249, 220, 226, 0.35)',
                       }}
                       className="rounded-lg border px-3 py-2"
                     >
-                      <div style={{ color: '#fff7ed' }} className="text-xs font-bold">
+                      <div style={{ color: '#fdf2f4' }} className="text-xs font-bold">
                         {isAr ? 'الفرز المباشر' : 'Live Triage'}
                       </div>
                       <div style={{ color: '#ffffff' }} className="mt-0.5 text-base font-black">
@@ -1068,14 +1068,14 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                           style={
                             darkModeActive
                               ? {
-                                  backgroundColor: 'rgba(234, 88, 12, 0.2)',
-                                  borderColor: '#fb923c',
-                                  color: '#ffedd5',
+                                  backgroundColor: 'rgba(127, 29, 50, 0.25)',
+                                  borderColor: '#a8324c',
+                                  color: '#f9dce2',
                                 }
                               : {
-                                  backgroundColor: '#ffedd5',
-                                  borderColor: midOrange,
-                                  color: '#7c2d12',
+                                  backgroundColor: '#f9dce2',
+                                  borderColor: midBurgundy,
+                                  color: '#4a0e1c',
                                 }
                           }
                           className="rounded-xl border px-3 py-2 text-xs font-bold"
@@ -1147,8 +1147,8 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                             style={{
                               backgroundColor: isSelected
                                 ? darkModeActive
-                                  ? 'rgba(234, 88, 12, 0.2)'
-                                  : '#ffedd5'
+                                  ? 'rgba(127, 29, 50, 0.25)'
+                                  : '#f9dce2'
                                 : idx % 2 === 0
                                 ? shellBg
                                 : rowTint,
@@ -1162,7 +1162,7 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                               </div>
                               <span
                                 style={{
-                                  backgroundColor: isSelected ? midOrange : rowTint,
+                                  backgroundColor: isSelected ? midBurgundy : rowTint,
                                   color: isSelected ? '#ffffff' : textSecondary,
                                   borderColor: borderCol,
                                 }}
@@ -1306,7 +1306,7 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                           : selectedEntry.labelEn
                         : ''}
                     </div>
-                    <div style={{ color: '#fff7ed' }} className="text-xs font-semibold">
+                    <div style={{ color: '#fdf2f4' }} className="text-xs font-semibold">
                       {isAr ? 'تسجيل الدخول إلى النظام' : 'System Sign In'}
                     </div>
                   </div>
@@ -1321,11 +1321,11 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                     darkModeActive
                       ? {
                           backgroundColor: '#000000',
-                          color: '#fdba74',
+                          color: '#f9dce2',
                         }
                       : {
                           backgroundColor: '#ffffff',
-                          color: warmOrange,
+                          color: deepBurgundy,
                         }
                   }
                   className="rounded-lg px-2.5 py-1 text-xs font-black transition hover:brightness-105"

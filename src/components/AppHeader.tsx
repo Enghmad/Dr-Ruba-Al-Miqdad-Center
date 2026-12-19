@@ -61,27 +61,32 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   const isAr = language === 'ar';
 
   const iconActionBtnClass = isDark
-    ? 'border-slate-700 bg-slate-800/90 text-slate-100 hover:border-orange-400/60 hover:bg-slate-700/90'
-    : 'border-orange-300 bg-orange-50 text-orange-950 hover:border-orange-500 hover:bg-orange-100 shadow-2xs';
+    ? 'border-[#262626] bg-[#171717] text-white hover:border-[#d89aa8]/60 hover:bg-[#240d14]'
+    : 'border-[#d89aa8] bg-[#fdf2f4] text-[#4a0e1c] hover:border-[#7f1d32] hover:bg-[#f9dce2] shadow-2xs';
+
+  const burgundyGradientClass =
+    'bg-linear-to-r from-[#4a0e1c] via-[#7f1d32] to-[#a8324c] text-white';
 
   return (
     <header
       className={`sticky top-0 z-30 border-b backdrop-blur-md transition-colors duration-200 ${
         isDark
-          ? 'border-slate-800 bg-linear-to-r from-slate-950 via-slate-900 to-[#241610] text-slate-100 shadow-md'
-          : 'border-orange-300 bg-linear-to-r from-orange-50 via-orange-100 to-amber-200/90 text-slate-900 shadow-xs'
+          ? 'border-[#262626] bg-linear-to-r from-black via-[#121212] to-[#240b12] text-white shadow-md'
+          : 'border-[#d89aa8] bg-linear-to-r from-[#fdf2f4] via-[#f5d0d8] to-[#e3a7b5]/95 text-[#3b0814] shadow-xs'
       }`}
     >
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-orange-500/50 bg-linear-to-r from-orange-600 via-orange-500 to-orange-400 text-white shadow-sm">
+          <div
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#5c1222]/60 ${burgundyGradientClass} shadow-sm`}
+          >
             <Sparkles className="h-5 w-5" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1
                 className={`text-base font-black tracking-tight sm:text-lg ${
-                  isDark ? 'text-white' : 'text-slate-950'
+                  isDark ? 'text-white' : 'text-[#3b0814]'
                 }`}
               >
                 {centerName}
@@ -89,8 +94,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               <span
                 className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${
                   isDark
-                    ? 'border-orange-400/40 bg-orange-500/15 text-orange-200'
-                    : 'border-orange-400 bg-orange-100 text-orange-900'
+                    ? 'border-[#d89aa8]/45 bg-[#a8324c]/20 text-[#f9dce2]'
+                    : 'border-[#a8324c] bg-[#f9dce2] text-[#5c1222]'
                 }`}
               >
                 {roleLabel}
@@ -99,30 +104,34 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 <span
                   className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
                     isDark
-                      ? 'border-orange-400/35 bg-slate-800 text-orange-200'
-                      : 'border-orange-400 bg-orange-50 text-orange-900'
+                      ? 'border-[#d89aa8]/40 bg-[#171717] text-[#f9dce2]'
+                      : 'border-[#d89aa8] bg-[#fdf2f4] text-[#5c1222]'
                   }`}
                 >
-                  <Database className="h-3 w-3 animate-pulse text-orange-500" />
+                  <Database
+                    className={`h-3 w-3 animate-pulse ${
+                      isDark ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
+                    }`}
+                  />
                   <span>{isAr ? 'مزامنة...' : 'Syncing...'}</span>
                 </span>
               )}
             </div>
             <p
               className={`mt-0.5 text-xs ${
-                isDark ? 'text-slate-300' : 'text-slate-700'
+                isDark ? 'text-neutral-200' : 'text-[#4a0e1c]/85'
               }`}
             >
               <span
                 className={`font-semibold ${
-                  isDark ? 'text-white' : 'text-slate-900'
+                  isDark ? 'text-white' : 'text-[#3b0814]'
                 }`}
               >
                 {userFullName}
               </span>
               <span
                 className={`mx-1.5 ${
-                  isDark ? 'text-orange-400' : 'text-orange-600'
+                  isDark ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                 }`}
               >
                 •
@@ -138,13 +147,13 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             onClick={onTriggerEmergencyAlert}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold transition ${
               isDark
-                ? 'border-rose-500/45 bg-rose-950/70 text-rose-200 hover:bg-rose-900/75'
-                : 'border-rose-500/40 bg-rose-50 text-rose-800 hover:bg-rose-100'
+                ? 'border-rose-500/50 bg-rose-950/75 text-rose-100 hover:bg-rose-900/80'
+                : 'border-rose-600/45 bg-rose-50 text-rose-900 hover:bg-rose-100'
             }`}
           >
             <ShieldAlert
               className={`h-3.5 w-3.5 ${
-                isDark ? 'text-rose-300' : 'text-rose-600'
+                isDark ? 'text-rose-300' : 'text-rose-700'
               }`}
             />
             <span>{isAr ? 'تنبيه طارئ' : 'Emergency'}</span>
@@ -166,9 +175,9 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-extrabold transition ${iconActionBtnClass}`}
             >
               {isDark ? (
-                <Sun className="h-3.5 w-3.5 text-amber-300" />
+                <Sun className="h-3.5 w-3.5 text-[#f9dce2]" />
               ) : (
-                <Moon className="h-3.5 w-3.5 text-orange-600" />
+                <Moon className="h-3.5 w-3.5 text-[#7f1d32]" />
               )}
               <span>
                 {isDark ? (isAr ? 'نهاري' : 'Light') : isAr ? 'داكن' : 'Dark'}
@@ -183,7 +192,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           >
             <Languages
               className={`h-3.5 w-3.5 ${
-                isDark ? 'text-orange-300' : 'text-orange-600'
+                isDark ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
               }`}
             />
             <span>{isAr ? 'EN' : 'عربي'}</span>
@@ -192,7 +201,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           <button
             type="button"
             onClick={onLogout}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-orange-500/50 bg-linear-to-r from-orange-600 via-orange-500 to-orange-400 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-xs transition hover:brightness-105 active:scale-[0.99]"
+            className={`inline-flex items-center gap-1.5 rounded-xl border border-[#3b0814]/60 ${burgundyGradientClass} px-3.5 py-1.5 text-xs font-extrabold shadow-xs transition hover:brightness-105 active:scale-[0.99]`}
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>{isAr ? 'خروج' : 'Logout'}</span>
@@ -204,8 +213,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         <div
           className={`border-t px-4 py-2 text-center text-xs font-bold ${
             isDark
-              ? 'border-amber-500/40 bg-amber-950/60 text-amber-200'
-              : 'border-amber-400 bg-amber-50 text-amber-900'
+              ? 'border-[#d89aa8]/45 bg-[#240b12] text-[#f9dce2]'
+              : 'border-[#a8324c] bg-[#fdf2f4] text-[#4a0e1c]'
           }`}
         >
           {backendError}
@@ -214,7 +223,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
       <div
         className={`mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5 border-t px-4 py-2.5 sm:px-6 ${
-          isDark ? 'border-slate-800/90' : 'border-orange-300/80'
+          isDark ? 'border-[#262626]' : 'border-[#d89aa8]/85'
         }`}
       >
         <div className="flex flex-wrap items-center gap-1.5">
@@ -227,10 +236,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 onClick={() => onSelectSpecialty(spec.id)}
                 className={`rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition ${
                   active
-                    ? 'border border-orange-500/50 bg-linear-to-r from-orange-600 via-orange-500 to-orange-400 text-white shadow-xs'
+                    ? `border border-[#3b0814]/60 ${burgundyGradientClass} shadow-xs`
                     : isDark
-                    ? 'border border-slate-700/90 bg-slate-900/85 text-slate-200 hover:border-orange-400/50 hover:bg-slate-800 hover:text-white'
-                    : 'border border-orange-200 bg-white/80 text-slate-800 hover:border-orange-400 hover:bg-orange-50 hover:text-slate-950'
+                    ? 'border border-[#262626] bg-[#171717] text-neutral-100 hover:border-[#d89aa8]/55 hover:bg-[#240b12] hover:text-white'
+                    : 'border border-[#e3a7b5] bg-white/85 text-[#3b0814] hover:border-[#7f1d32] hover:bg-[#fdf2f4] hover:text-[#4a0e1c]'
                 }`}
               >
                 {language === 'en' ? spec.name.en : spec.name.ar}
@@ -243,8 +252,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           <div
             className={`flex items-center gap-1 rounded-xl border p-1 text-xs font-extrabold ${
               isDark
-                ? 'border-slate-700 bg-slate-900/90'
-                : 'border-orange-300 bg-orange-50/90'
+                ? 'border-[#262626] bg-[#171717]'
+                : 'border-[#d89aa8] bg-[#fdf2f4]'
             }`}
           >
             {(
@@ -260,10 +269,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 onClick={() => onChangeAdminTab(t.id)}
                 className={`rounded-lg px-3 py-1 transition ${
                   adminTab === t.id
-                    ? 'bg-linear-to-r from-orange-600 via-orange-500 to-orange-400 text-white shadow-2xs'
+                    ? `${burgundyGradientClass} shadow-2xs`
                     : isDark
-                    ? 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                    : 'text-slate-700 hover:bg-orange-100 hover:text-slate-950'
+                    ? 'text-neutral-200 hover:bg-[#240b12] hover:text-white'
+                    : 'text-[#4a0e1c] hover:bg-[#f9dce2] hover:text-[#3b0814]'
                 }`}
               >
                 {isAr ? t.ar : t.en}

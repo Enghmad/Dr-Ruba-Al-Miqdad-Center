@@ -90,7 +90,7 @@ export interface ManagementSectionProps {
 }
 
 const primaryBtnStyle: React.CSSProperties = {
-  background: 'linear-gradient(90deg, #ea580c 0%, #f97316 55%, #fb923c 100%)',
+  background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 55%, #a8324c 100%)',
   color: '#ffffff',
 };
 
@@ -144,16 +144,18 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
     typeof isDark === 'boolean'
       ? isDark
       : cardClasses.includes('bg-slate-900') ||
+        cardClasses.includes('bg-[#121212]') ||
         cardClasses.includes('dark') ||
-        subCardClasses.includes('bg-slate-800');
+        subCardClasses.includes('bg-slate-800') ||
+        subCardClasses.includes('bg-[#171717]');
 
   const bannerStyle: React.CSSProperties = darkModeActive
     ? {
-        background: 'linear-gradient(90deg, #172036 0%, #241812 55%, #3a1d0f 100%)',
-        color: '#f8fafc',
+        background: 'linear-gradient(90deg, #121212 0%, #240b12 55%, #3b0814 100%)',
+        color: '#ffffff',
       }
     : {
-        background: 'linear-gradient(90deg, #ea580c 0%, #f97316 52%, #fb923c 100%)',
+        background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 52%, #a8324c 100%)',
         color: '#ffffff',
       };
 
@@ -162,14 +164,14 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
       <div
         style={bannerStyle}
         className={`flex flex-col gap-3 border-b px-4 py-3.5 sm:px-6 lg:flex-row lg:items-center lg:justify-between ${
-          darkModeActive ? 'border-orange-400/30' : 'border-orange-300/60'
+          darkModeActive ? 'border-[#d89aa8]/35' : 'border-[#d89aa8]/70'
         }`}
       >
         <div className="flex min-w-0 items-center gap-3">
           <span
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
               darkModeActive
-                ? 'border-orange-400/35 bg-orange-500/15 text-orange-300'
+                ? 'border-[#d89aa8]/40 bg-[#a8324c]/20 text-[#f9dce2]'
                 : 'border-white/35 bg-white/15 text-white'
             }`}
           >
@@ -183,7 +185,7 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
             </h2>
             <p
               className={`mt-0.5 text-xs font-semibold ${
-                darkModeActive ? 'text-slate-300' : 'text-orange-50'
+                darkModeActive ? 'text-[#f9dce2]' : 'text-[#fdf2f4]'
               }`}
             >
               {isAr
@@ -197,7 +199,7 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
           <div
             className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs ${
               darkModeActive
-                ? 'border-slate-700 bg-slate-950/85 text-slate-100'
+                ? 'border-[#262626] bg-black/80 text-white'
                 : 'border-white/40 bg-white/15 text-white'
             }`}
           >
@@ -232,8 +234,8 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
             onClick={onDownloadSelectedReport}
             className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-black transition hover:brightness-105 ${
               darkModeActive
-                ? 'border border-orange-400/40 bg-slate-900 text-orange-200 hover:bg-slate-800'
-                : 'bg-white text-orange-900 shadow-2xs hover:bg-orange-50'
+                ? 'border border-[#d89aa8]/45 bg-[#121212] text-[#f9dce2] hover:bg-[#240b12]'
+                : 'bg-white text-[#4a0e1c] shadow-2xs hover:bg-[#fdf2f4]'
             }`}
           >
             <Download className="h-3.5 w-3.5 shrink-0" />
@@ -254,7 +256,7 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div
               className={`flex items-center gap-2 text-xs font-black ${
-                darkModeActive ? 'text-orange-300' : 'text-orange-700'
+                darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
               }`}
             >
               <UserPlus className="h-4 w-4" />
@@ -262,7 +264,7 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
             </div>
             <span
               className={`text-xs font-semibold ${
-                darkModeActive ? 'text-slate-400' : 'text-slate-600'
+                darkModeActive ? 'text-neutral-300' : 'text-[#4a0e1c]'
               }`}
             >
               {isAr
@@ -383,7 +385,7 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
             return (
               <div
                 key={person.key}
-                className={`flex flex-col justify-between p-4 text-xs transition hover:border-orange-500 ${subCardClasses}`}
+                className={`flex flex-col justify-between p-4 text-xs transition hover:border-[#7f1d32] ${subCardClasses}`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
@@ -391,14 +393,14 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
                       <div className="text-sm font-black">{person.name}</div>
                       <div
                         className={`mt-0.5 font-bold ${
-                          darkModeActive ? 'text-orange-300' : 'text-orange-700'
+                          darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                         }`}
                       >
                         {person.roleLabel}
                       </div>
                       <div
                         className={`mt-0.5 ${
-                          darkModeActive ? 'text-slate-300' : 'text-slate-700'
+                          darkModeActive ? 'text-neutral-200' : 'text-[#4a0e1c]'
                         }`}
                       >
                         {person.position}
@@ -407,8 +409,8 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
                     <span
                       className={`rounded-lg border px-2.5 py-0.5 text-xs font-bold ${
                         darkModeActive
-                          ? 'border-orange-400/35 bg-orange-500/15 text-orange-200'
-                          : 'border-orange-200 bg-orange-50 text-orange-900'
+                          ? 'border-[#d89aa8]/40 bg-[#a8324c]/20 text-[#f9dce2]'
+                          : 'border-[#e3a7b5] bg-[#fdf2f4] text-[#5c1222]'
                       }`}
                     >
                       {person.specialty || centerName}
@@ -418,12 +420,12 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
                   {person.schedule && (
                     <div
                       className={`mt-3 flex items-center gap-1.5 font-semibold ${
-                        darkModeActive ? 'text-slate-200' : 'text-slate-800'
+                        darkModeActive ? 'text-neutral-100' : 'text-[#3b0814]'
                       }`}
                     >
                       <Clock
                         className={`h-3.5 w-3.5 shrink-0 ${
-                          darkModeActive ? 'text-orange-300' : 'text-orange-600'
+                          darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                         }`}
                       />
                       <span>{person.schedule}</span>
@@ -434,21 +436,21 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
                     <div
                       className={`mt-3 grid grid-cols-3 gap-1.5 rounded-xl border p-2.5 text-center text-xs ${
                         darkModeActive
-                          ? 'border-slate-700 bg-slate-900/80 text-slate-100'
-                          : 'border-orange-200 bg-orange-50/75 text-slate-900'
+                          ? 'border-[#262626] bg-[#121212] text-white'
+                          : 'border-[#e3a7b5] bg-[#fdf2f4]/90 text-[#3b0814]'
                       }`}
                     >
                       <div>
                         <span
                           className={`block font-bold ${
-                            darkModeActive ? 'text-slate-400' : 'text-slate-600'
+                            darkModeActive ? 'text-neutral-300' : 'text-[#5c1222]'
                           }`}
                         >
                           {isAr ? 'إيراد' : 'Inc'}
                         </span>
                         <strong
                           className={`font-black ${
-                            darkModeActive ? 'text-orange-300' : 'text-orange-700'
+                            darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                           }`}
                         >
                           {docFin.income}
@@ -457,7 +459,7 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
                       <div>
                         <span
                           className={`block font-bold ${
-                            darkModeActive ? 'text-slate-400' : 'text-slate-600'
+                            darkModeActive ? 'text-neutral-300' : 'text-[#5c1222]'
                           }`}
                         >
                           {isAr ? 'تكلفة' : 'Cost'}
@@ -473,14 +475,14 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
                       <div>
                         <span
                           className={`block font-bold ${
-                            darkModeActive ? 'text-slate-400' : 'text-slate-600'
+                            darkModeActive ? 'text-neutral-300' : 'text-[#5c1222]'
                           }`}
                         >
                           {isAr ? 'الصافي' : 'Net'}
                         </span>
                         <strong
                           className={`font-black ${
-                            darkModeActive ? 'text-orange-200' : 'text-orange-900'
+                            darkModeActive ? 'text-[#f9dce2]' : 'text-[#4a0e1c]'
                           }`}
                         >
                           {docFin.net}
@@ -511,7 +513,7 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
 
                 <div
                   className={`mt-4 flex flex-wrap items-center gap-2 border-t pt-3 ${
-                    darkModeActive ? 'border-slate-700' : 'border-orange-200'
+                    darkModeActive ? 'border-[#262626]' : 'border-[#e3a7b5]'
                   }`}
                 >
                   <button
@@ -519,8 +521,8 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
                     onClick={() => onSelectProfileCard(person)}
                     className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-black transition ${
                       darkModeActive
-                        ? 'border-orange-400/40 bg-orange-500/15 text-orange-200 hover:bg-orange-500/25'
-                        : 'border-orange-300 bg-orange-50 text-orange-900 hover:bg-orange-100'
+                        ? 'border-[#d89aa8]/45 bg-[#a8324c]/20 text-[#f9dce2] hover:bg-[#a8324c]/30'
+                        : 'border-[#d89aa8] bg-[#fdf2f4] text-[#5c1222] hover:bg-[#f9dce2]'
                     }`}
                   >
                     <Info className="h-3.5 w-3.5" />
@@ -539,8 +541,8 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
                       onClick={() => onStartEditSchedule(person)}
                       className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-black transition ${
                         darkModeActive
-                          ? 'border-orange-400/40 bg-orange-500/15 text-orange-200 hover:bg-orange-500/25'
-                          : 'border-orange-300 bg-orange-50 text-orange-900 hover:bg-orange-100'
+                          ? 'border-[#d89aa8]/45 bg-[#a8324c]/20 text-[#f9dce2] hover:bg-[#a8324c]/30'
+                          : 'border-[#d89aa8] bg-[#fdf2f4] text-[#5c1222] hover:bg-[#f9dce2]'
                       }`}
                     >
                       <Edit3 className="h-3.5 w-3.5" />
@@ -553,7 +555,7 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
                     onClick={() => onDeletePerson(person)}
                     className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-black transition ${
                       darkModeActive
-                        ? 'border-rose-500/40 bg-rose-950/60 text-rose-200 hover:bg-rose-900/75'
+                        ? 'border-rose-500/45 bg-rose-950/65 text-rose-200 hover:bg-rose-900/75'
                         : 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100'
                     }`}
                   >

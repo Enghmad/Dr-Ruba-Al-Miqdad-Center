@@ -44,7 +44,7 @@ export interface PatientJourneyModalProps {
 }
 
 const primaryBtnStyle: React.CSSProperties = {
-  background: 'linear-gradient(90deg, #ea580c 0%, #f97316 55%, #fb923c 100%)',
+  background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 55%, #a8324c 100%)',
   color: '#ffffff',
 };
 
@@ -74,13 +74,13 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
       <div
         className={`max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border p-6 shadow-2xl transition ${
           isDark
-            ? 'border-slate-700 bg-slate-900/95 text-slate-100'
-            : 'border-orange-200 bg-white text-slate-950'
+            ? 'border-[#262626] bg-[#121212]/95 text-white'
+            : 'border-[#d89aa8] bg-white text-[#3b0814]'
         }`}
       >
         <div
           className={`flex items-start justify-between gap-3 border-b pb-4 ${
-            isDark ? 'border-slate-700' : 'border-orange-200'
+            isDark ? 'border-[#262626]' : 'border-[#e3a7b5]'
           }`}
         >
           <div>
@@ -88,8 +88,8 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
               <span
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
                   isDark
-                    ? 'border-orange-400/35 bg-orange-500/15 text-orange-300'
-                    : 'border-orange-300 bg-orange-50 text-orange-700'
+                    ? 'border-[#d89aa8]/40 bg-[#a8324c]/20 text-[#f9dce2]'
+                    : 'border-[#d89aa8] bg-[#fdf2f4] text-[#7f1d32]'
                 }`}
               >
                 <Route className="h-4 w-4" />
@@ -102,14 +102,14 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
             </div>
             <p
               className={`mt-1.5 text-xs font-semibold ${
-                isDark ? 'text-slate-300' : 'text-slate-600'
+                isDark ? 'text-neutral-200' : 'text-[#4a0e1c]'
               }`}
             >
               {specialtyName} • {patient.age} {isAr ? 'سنة' : 'yrs'} •{' '}
               {isAr ? 'المرحلة الحالية:' : 'Stage:'}{' '}
               <strong
                 className={`font-black ${
-                  isDark ? 'text-orange-300' : 'text-orange-700'
+                  isDark ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                 }`}
               >
                 {stageLabel}
@@ -133,8 +133,8 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
               aria-label="Close modal"
               className={`rounded-xl border p-1.5 transition ${
                 isDark
-                  ? 'border-slate-700 text-slate-300 hover:bg-slate-800'
-                  : 'border-orange-200 text-slate-700 hover:bg-orange-50'
+                  ? 'border-[#262626] text-neutral-200 hover:bg-[#240b12]'
+                  : 'border-[#d89aa8] text-[#4a0e1c] hover:bg-[#fdf2f4]'
               }`}
             >
               <X className="h-4 w-4" />
@@ -145,7 +145,7 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
         <div className={`mt-4 space-y-2.5 p-4 text-xs ${subCardClasses}`}>
           <div
             className={`font-black ${
-              isDark ? 'text-orange-300' : 'text-orange-800'
+              isDark ? 'text-[#e3a7b5]' : 'text-[#5c1222]'
             }`}
           >
             {isAr ? 'ملخص الرحلة ونقطة التوقف الحالية' : 'Journey Summary & Stopping Point'}
@@ -187,8 +187,8 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
                     reached
                       ? 'text-white shadow-2xs'
                       : isDark
-                      ? 'border border-slate-700 bg-slate-800/80 text-slate-400'
-                      : 'border border-orange-200 bg-orange-50/70 text-slate-500'
+                      ? 'border border-[#262626] bg-[#171717] text-neutral-400'
+                      : 'border border-[#e3a7b5] bg-[#fdf2f4] text-[#7f1d32]/65'
                   }`}
                 >
                   {stageLabels[st][language]}
@@ -202,14 +202,14 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
           <div className={`mt-4 p-4 text-xs ${subCardClasses}`}>
             <div
               className={`mb-2 font-black ${
-                isDark ? 'text-orange-300' : 'text-orange-800'
+                isDark ? 'text-[#e3a7b5]' : 'text-[#5c1222]'
               }`}
             >
               {isAr ? 'المؤشرات الحيوية والتمريض' : 'Vitals & Triage'}
             </div>
             <div
               className={`flex flex-wrap gap-3 font-semibold ${
-                isDark ? 'text-slate-200' : 'text-slate-800'
+                isDark ? 'text-neutral-100' : 'text-[#3b0814]'
               }`}
             >
               {patient.vitals.bloodPressure && (
@@ -237,7 +237,7 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
             {patient.vitals.nursingNotes && (
               <p
                 className={`mt-2 font-semibold ${
-                  isDark ? 'text-slate-300' : 'text-slate-700'
+                  isDark ? 'text-neutral-200' : 'text-[#4a0e1c]'
                 }`}
               >
                 <strong>{isAr ? 'ملاحظات:' : 'Notes:'}</strong>{' '}
@@ -250,7 +250,7 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
         <div className="mt-4 space-y-3">
           <div
             className={`text-xs font-black ${
-              isDark ? 'text-slate-100' : 'text-slate-900'
+              isDark ? 'text-white' : 'text-[#3b0814]'
             }`}
           >
             {isAr
@@ -263,12 +263,12 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
               <div key={sess.id} className={`space-y-2 p-4 text-xs ${subCardClasses}`}>
                 <div
                   className={`flex flex-wrap items-center justify-between gap-2 border-b pb-2 ${
-                    isDark ? 'border-slate-700' : 'border-orange-200'
+                    isDark ? 'border-[#262626]' : 'border-[#e3a7b5]'
                   }`}
                 >
                   <span
                     className={`font-black ${
-                      isDark ? 'text-orange-300' : 'text-orange-800'
+                      isDark ? 'text-[#e3a7b5]' : 'text-[#5c1222]'
                     }`}
                   >
                     {isAr
@@ -277,7 +277,7 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
                   </span>
                   <span
                     className={`font-semibold ${
-                      isDark ? 'text-slate-400' : 'text-slate-500'
+                      isDark ? 'text-neutral-400' : 'text-neutral-500'
                     }`}
                   >
                     {sess.date}
@@ -293,8 +293,8 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
                   <span
                     className={`rounded-md border px-2 py-0.5 font-bold ${
                       isDark
-                        ? 'border-orange-400/35 bg-orange-500/15 text-orange-200'
-                        : 'border-orange-300 bg-orange-50 text-orange-900'
+                        ? 'border-[#d89aa8]/40 bg-[#a8324c]/20 text-[#f9dce2]'
+                        : 'border-[#d89aa8] bg-[#fdf2f4] text-[#5c1222]'
                     }`}
                   >
                     {sess.healthStatus}
@@ -304,7 +304,7 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
                 <div className="flex items-start gap-1.5">
                   <Pill
                     className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-                      isDark ? 'text-orange-300' : 'text-orange-600'
+                      isDark ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                     }`}
                   />
                   <div>
@@ -321,7 +321,7 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
           ) : (
             <div
               className={`p-4 text-xs font-semibold ${
-                isDark ? 'text-slate-300' : 'text-slate-700'
+                isDark ? 'text-neutral-200' : 'text-[#4a0e1c]'
               } ${subCardClasses}`}
             >
               {isAr

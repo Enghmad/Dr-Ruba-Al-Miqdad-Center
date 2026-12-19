@@ -277,29 +277,29 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
 
   const bannerStyle: React.CSSProperties = darkModeActive
     ? {
-        background: 'linear-gradient(90deg, #121212 0%, #1c140e 55%, #2b170b 100%)',
+        background: 'linear-gradient(90deg, #121212 0%, #240b12 55%, #3b0814 100%)',
         color: '#ffffff',
       }
     : {
-        background: 'linear-gradient(90deg, #ea580c 0%, #f97316 52%, #fb923c 100%)',
+        background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 52%, #a8324c 100%)',
         color: '#ffffff',
       };
 
-  const orangeBtnStyle: React.CSSProperties = {
-    background: 'linear-gradient(90deg, #ea580c 0%, #f97316 55%, #fb923c 100%)',
+  const burgundyBtnStyle: React.CSSProperties = {
+    background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 55%, #a8324c 100%)',
     color: '#ffffff',
   };
 
   const noticeBoxStyle: React.CSSProperties = darkModeActive
     ? {
         backgroundColor: '#171717',
-        borderColor: 'rgba(251, 146, 60, 0.45)',
+        borderColor: 'rgba(216, 154, 168, 0.45)',
         color: '#ffffff',
       }
     : {
-        background: 'linear-gradient(90deg, #fff7ed 0%, #ffedd5 55%, #fed7aa 100%)',
-        borderColor: '#fb923c',
-        color: '#000000',
+        background: 'linear-gradient(90deg, #fdf2f4 0%, #f9dce2 55%, #f5d0d8 100%)',
+        borderColor: '#d89aa8',
+        color: '#3b0814',
       };
 
   const handleWaitlistSubmit = (e: React.FormEvent) => {
@@ -322,14 +322,14 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
       <div
         style={bannerStyle}
         className={`flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3.5 sm:px-6 ${
-          darkModeActive ? 'border-[#262626]' : 'border-orange-300/60'
+          darkModeActive ? 'border-[#262626]' : 'border-[#d89aa8]/70'
         }`}
       >
         <div className="flex items-center gap-3">
           <span
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
               darkModeActive
-                ? 'border-orange-400/35 bg-orange-500/15 text-orange-300'
+                ? 'border-[#d89aa8]/40 bg-[#a8324c]/20 text-[#f9dce2]'
                 : 'border-white/35 bg-white/15 text-white'
             }`}
           >
@@ -343,7 +343,7 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
             </h2>
             <p
               className={`mt-0.5 text-[11px] font-semibold ${
-                darkModeActive ? 'text-neutral-200' : 'text-orange-50'
+                darkModeActive ? 'text-[#f9dce2]' : 'text-[#fdf2f4]'
               }`}
             >
               {isAr
@@ -356,8 +356,8 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
         <span
           className={`shamcash-deposit-badge rounded-lg border px-3 py-1 text-[11px] font-black ${
             darkModeActive
-              ? 'border-orange-400/40 bg-[#171717] text-orange-300'
-              : 'border-orange-200 bg-white text-black'
+              ? 'border-[#d89aa8]/45 bg-[#171717] text-[#f9dce2]'
+              : 'border-[#d89aa8] bg-white text-[#3b0814]'
           }`}
         >
           {depositAmountSyp} {currencyLabel('SYP')}
@@ -369,8 +369,8 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
           <div
             className={`mb-5 rounded-xl border p-3.5 text-xs font-extrabold leading-relaxed ${
               darkModeActive
-                ? 'border-orange-400/40 bg-orange-500/15 text-orange-200'
-                : 'border-orange-300 bg-orange-50 text-black'
+                ? 'border-[#d89aa8]/45 bg-[#a8324c]/20 text-[#f9dce2]'
+                : 'border-[#d89aa8] bg-[#fdf2f4] text-[#3b0814]'
             }`}
           >
             {lastBookingNote}
@@ -381,14 +381,14 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
           <div
             className={`mb-5 space-y-3 rounded-xl border p-4 text-xs ${
               darkModeActive
-                ? 'border-orange-400/45 bg-[#171717] text-white'
-                : 'border-orange-400 bg-orange-50 text-black'
+                ? 'border-[#d89aa8]/45 bg-[#171717] text-white'
+                : 'border-[#d89aa8] bg-[#fdf2f4] text-[#3b0814]'
             }`}
           >
             <div className="flex items-start gap-2.5">
               <AlertTriangle
                 className={`mt-0.5 h-4 w-4 shrink-0 ${
-                  darkModeActive ? 'text-orange-300' : 'text-orange-700'
+                  darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                 }`}
               />
               <div className="space-y-1">
@@ -410,7 +410,7 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
             {onJoinWaitlist && (
               <form
                 onSubmit={handleWaitlistSubmit}
-                className="grid grid-cols-1 gap-2.5 border-t border-orange-300/60 pt-3 sm:grid-cols-12 dark:border-[#262626]"
+                className="grid grid-cols-1 gap-2.5 border-t border-[#e3a7b5] pt-3 sm:grid-cols-12 dark:border-[#262626]"
               >
                 <div className="sm:col-span-4">
                   <input
@@ -443,7 +443,7 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
                 <div className="sm:col-span-2">
                   <button
                     type="submit"
-                    style={orangeBtnStyle}
+                    style={burgundyBtnStyle}
                     className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-black hover:brightness-105 transition"
                   >
                     <Users className="h-3.5 w-3.5" />
@@ -459,13 +459,13 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
           <div
             className={`mb-5 flex items-center gap-2.5 rounded-xl border p-3.5 text-xs font-extrabold ${
               darkModeActive
-                ? 'border-amber-400/40 bg-[#171717] text-amber-200'
-                : 'border-amber-400 bg-amber-50 text-black'
+                ? 'border-rose-500/45 bg-rose-950/65 text-rose-100'
+                : 'border-rose-300 bg-rose-50 text-rose-900'
             }`}
           >
             <AlertTriangle
               className={`h-4 w-4 shrink-0 ${
-                darkModeActive ? 'text-amber-300' : 'text-amber-700'
+                darkModeActive ? 'text-rose-300' : 'text-rose-700'
               }`}
             />
             <span>
@@ -584,13 +584,13 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
               {selectedDoctor && getDoctorScheduleText(selectedDoctor, language) && (
                 <p
                   className={`mt-1 text-[11px] font-bold ${
-                    darkModeActive ? 'text-white' : 'text-black'
+                    darkModeActive ? 'text-white' : 'text-[#3b0814]'
                   }`}
                 >
                   {isAr ? 'دوام الطبيب المعتمد: ' : 'Doctor schedule: '}
                   <span
                     className={`font-black ${
-                      darkModeActive ? 'text-orange-300' : 'text-orange-700'
+                      darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                     }`}
                   >
                     {getDoctorScheduleText(selectedDoctor, language)}
@@ -621,7 +621,7 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
               <button
                 type="submit"
                 disabled={noSlotsAvailable}
-                style={orangeBtnStyle}
+                style={burgundyBtnStyle}
                 className="inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-xs font-black text-white shadow-xs disabled:opacity-50 hover:brightness-105 active:scale-[0.99] transition"
               >
                 <CalendarClock className="h-4 w-4" />
@@ -639,7 +639,7 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <span
                   className={`inline-flex items-center gap-1.5 text-xs font-black ${
-                    darkModeActive ? 'text-orange-300' : 'text-orange-700'
+                    darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                   }`}
                 >
                   <QrCode className="h-4 w-4" />
@@ -648,8 +648,8 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
                 <span
                   className={`shamcash-deposit-badge rounded-lg border px-2.5 py-0.5 text-[11px] font-black ${
                     darkModeActive
-                      ? 'border-orange-400/40 bg-[#121212] text-orange-300'
-                      : 'border-orange-300 bg-white text-black'
+                      ? 'border-[#d89aa8]/45 bg-[#121212] text-[#f9dce2]'
+                      : 'border-[#d89aa8] bg-white text-[#3b0814]'
                   }`}
                 >
                   {depositAmountSyp} {currencyLabel('SYP')}
@@ -658,7 +658,7 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
 
               <p
                 className={`text-xs leading-relaxed ${
-                  darkModeActive ? 'text-white' : 'text-black font-semibold'
+                  darkModeActive ? 'text-white' : 'text-[#3b0814] font-semibold'
                 }`}
               >
                 {isAr
@@ -669,8 +669,8 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
               <div
                 className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${
                   darkModeActive
-                    ? 'border-[#262626] bg-[#0a0a0a] text-white'
-                    : 'border-orange-200 bg-white text-black'
+                    ? 'border-[#262626] bg-black text-white'
+                    : 'border-[#e3a7b5] bg-white text-[#3b0814]'
                 }`}
               >
                 <code className="truncate font-mono text-xs font-extrabold">
@@ -679,7 +679,7 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
                 <button
                   type="button"
                   onClick={onCopyAccountId}
-                  style={orangeBtnStyle}
+                  style={burgundyBtnStyle}
                   className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-black hover:brightness-105 transition"
                 >
                   {copiedAccount ? (
@@ -704,8 +704,8 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
                   <span
                     className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border ${
                       darkModeActive
-                        ? 'border-orange-400/35 bg-orange-500/15 text-orange-300'
-                        : 'border-orange-300 bg-white text-orange-700'
+                        ? 'border-[#d89aa8]/40 bg-[#a8324c]/20 text-[#f9dce2]'
+                        : 'border-[#d89aa8] bg-white text-[#7f1d32]'
                     }`}
                   >
                     <Info className="h-3.5 w-3.5" />
@@ -713,7 +713,7 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
                   <div className="space-y-0.5">
                     <div
                       className={`text-[12px] font-black ${
-                        darkModeActive ? 'text-white' : 'text-black'
+                        darkModeActive ? 'text-white' : 'text-[#3b0814]'
                       }`}
                     >
                       {isAr
@@ -722,7 +722,7 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
                     </div>
                     <p
                       className={`text-[11px] font-semibold leading-relaxed ${
-                        darkModeActive ? 'text-white' : 'text-black'
+                        darkModeActive ? 'text-neutral-100' : 'text-[#4a0e1c]'
                       }`}
                     >
                       {isAr
@@ -736,7 +736,7 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
                   className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] ${
                     darkModeActive
                       ? 'border-[#262626] bg-[#121212] text-white'
-                      : 'border-orange-300/90 bg-white text-black'
+                      : 'border-[#d89aa8] bg-white text-[#3b0814]'
                   }`}
                 >
                   <span className="font-bold">
@@ -744,7 +744,7 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
                   </span>
                   <span
                     className={`truncate font-black ${
-                      darkModeActive ? 'text-orange-300' : 'text-orange-800'
+                      darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                     }`}
                   >
                     {trimmedFullName ||
@@ -759,7 +759,7 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
                     src={shamCashQrImage}
                     alt="ShamCash QR"
                     onError={onQrImgError}
-                    className="h-28 w-28 rounded-xl border border-orange-200 bg-white object-cover p-1 shadow-2xs dark:border-[#262626]"
+                    className="h-28 w-28 rounded-xl border border-[#e3a7b5] bg-white object-cover p-1 shadow-2xs dark:border-[#262626]"
                   />
                 </div>
               )}
@@ -769,8 +769,8 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
               <div
                 className={`mt-3 space-y-1.5 rounded-xl border p-3 text-xs ${
                   darkModeActive
-                    ? 'border-orange-400/35 bg-[#121212] text-white'
-                    : 'border-orange-300 bg-orange-50/90 text-black'
+                    ? 'border-[#d89aa8]/40 bg-[#121212] text-white'
+                    : 'border-[#d89aa8] bg-[#fdf2f4] text-[#3b0814]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 font-black">
@@ -780,7 +780,7 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
                       type="button"
                       onClick={() => onOpenPatientReport(currentPatientRecord.id)}
                       className={`font-black underline hover:opacity-80 ${
-                        darkModeActive ? 'text-orange-300' : 'text-orange-700'
+                        darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                       }`}
                     >
                       {currentPatientRecord.fullName}
@@ -789,7 +789,7 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenPatientReport(currentPatientRecord.id)}
-                    style={orangeBtnStyle}
+                    style={burgundyBtnStyle}
                     className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-black hover:brightness-105 transition"
                   >
                     <Route className="h-3 w-3" />
@@ -798,7 +798,7 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
                 </div>
                 <div
                   className={`font-bold ${
-                    darkModeActive ? 'text-white' : 'text-black'
+                    darkModeActive ? 'text-neutral-100' : 'text-[#4a0e1c]'
                   }`}
                 >
                   {isAr ? 'المرحلة الحالية:' : 'Current Stage:'}{' '}
@@ -809,7 +809,7 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
                 {resolvedPatientSlot && (
                   <div
                     className={`font-black ${
-                      darkModeActive ? 'text-orange-300' : 'text-orange-700'
+                      darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                     }`}
                   >
                     {isAr ? 'الموعد المحدد:' : 'Scheduled Slot:'} {resolvedPatientSlot}
@@ -820,12 +820,12 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
                     className={`mt-1 rounded-lg border p-2 text-[11px] ${
                       darkModeActive
                         ? 'border-[#262626] bg-[#171717] text-white'
-                        : 'border-orange-200 bg-white text-black'
+                        : 'border-[#e3a7b5] bg-white text-[#3b0814]'
                     }`}
                   >
                     <div
                       className={`inline-flex items-center gap-1 font-black ${
-                        darkModeActive ? 'text-orange-300' : 'text-orange-700'
+                        darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                       }`}
                     >
                       <MessageSquareReply className="h-3.5 w-3.5" />
@@ -835,7 +835,7 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
                     {resolvedPatientReply.suggestedSlot && (
                       <div
                         className={`mt-0.5 font-bold ${
-                          darkModeActive ? 'text-white' : 'text-black'
+                          darkModeActive ? 'text-neutral-200' : 'text-[#4a0e1c]'
                         }`}
                       >
                         {isAr ? 'الوقت المقترح/المعتمد:' : 'Suggested/Confirmed Slot:'}{' '}

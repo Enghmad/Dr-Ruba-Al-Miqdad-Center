@@ -65,7 +65,7 @@ export interface ProfileDetailsModalProps {
 }
 
 const primaryBtnStyle: React.CSSProperties = {
-  background: 'linear-gradient(90deg, #ea580c 0%, #f97316 55%, #fb923c 100%)',
+  background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 55%, #a8324c 100%)',
   color: '#ffffff',
 };
 
@@ -95,25 +95,31 @@ export const ProfileDetailsModal: React.FC<ProfileDetailsModalProps> = ({
     ? getDoctorFinancialSummary(profile.doctorId, profile.name)
     : null;
 
+  const detailRowClass = isDark
+    ? 'border-[#262626] bg-[#171717] text-white'
+    : 'border-[#e3a7b5] bg-[#fdf2f4] text-[#3b0814]';
+
+  const iconClass = isDark ? 'text-[#e3a7b5]' : 'text-[#7f1d32]';
+
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs">
       <div
         className={`max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border p-6 shadow-2xl transition ${
           isDark
-            ? 'border-slate-700 bg-slate-900/95 text-slate-100'
-            : 'border-orange-200 bg-white text-slate-950'
+            ? 'border-[#262626] bg-[#121212]/95 text-white'
+            : 'border-[#d89aa8] bg-white text-[#3b0814]'
         }`}
       >
         <div
           className={`flex items-start justify-between gap-3 border-b pb-4 ${
-            isDark ? 'border-slate-700' : 'border-orange-200'
+            isDark ? 'border-[#262626]' : 'border-[#e3a7b5]'
           }`}
         >
           <div>
             <h3 className="text-base font-black tracking-tight">{profile.name}</h3>
             <p
               className={`mt-0.5 text-xs font-black ${
-                isDark ? 'text-orange-300' : 'text-orange-700'
+                isDark ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
               }`}
             >
               {profile.roleLabel} — {profile.position}
@@ -125,8 +131,8 @@ export const ProfileDetailsModal: React.FC<ProfileDetailsModalProps> = ({
             aria-label="Close profile modal"
             className={`rounded-xl border p-1.5 transition ${
               isDark
-                ? 'border-slate-700 text-slate-300 hover:bg-slate-800'
-                : 'border-orange-200 text-slate-700 hover:bg-orange-50'
+                ? 'border-[#262626] text-neutral-200 hover:bg-[#240b12]'
+                : 'border-[#d89aa8] text-[#4a0e1c] hover:bg-[#fdf2f4]'
             }`}
           >
             <X className="h-4 w-4" />
@@ -135,82 +141,32 @@ export const ProfileDetailsModal: React.FC<ProfileDetailsModalProps> = ({
 
         <div className="mt-4 space-y-2.5 text-xs">
           {profile.specialty && (
-            <div
-              className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 ${
-                isDark
-                  ? 'border-slate-700/80 bg-slate-800/70 text-slate-100'
-                  : 'border-orange-100 bg-orange-50/60 text-slate-900'
-              }`}
-            >
-              <Award
-                className={`h-4 w-4 shrink-0 ${
-                  isDark ? 'text-orange-300' : 'text-orange-600'
-                }`}
-              />
+            <div className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 ${detailRowClass}`}>
+              <Award className={`h-4 w-4 shrink-0 ${iconClass}`} />
               <span className="font-semibold">{profile.specialty}</span>
             </div>
           )}
           {profile.schedule && (
-            <div
-              className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 ${
-                isDark
-                  ? 'border-slate-700/80 bg-slate-800/70 text-slate-100'
-                  : 'border-orange-100 bg-orange-50/60 text-slate-900'
-              }`}
-            >
-              <Clock
-                className={`h-4 w-4 shrink-0 ${
-                  isDark ? 'text-orange-300' : 'text-orange-600'
-                }`}
-              />
+            <div className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 ${detailRowClass}`}>
+              <Clock className={`h-4 w-4 shrink-0 ${iconClass}`} />
               <span className="font-semibold">{profile.schedule}</span>
             </div>
           )}
           {profile.phone && (
-            <div
-              className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 ${
-                isDark
-                  ? 'border-slate-700/80 bg-slate-800/70 text-slate-100'
-                  : 'border-orange-100 bg-orange-50/60 text-slate-900'
-              }`}
-            >
-              <Phone
-                className={`h-4 w-4 shrink-0 ${
-                  isDark ? 'text-orange-300' : 'text-orange-600'
-                }`}
-              />
+            <div className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 ${detailRowClass}`}>
+              <Phone className={`h-4 w-4 shrink-0 ${iconClass}`} />
               <span className="font-semibold">{profile.phone}</span>
             </div>
           )}
           {profile.residence && (
-            <div
-              className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 ${
-                isDark
-                  ? 'border-slate-700/80 bg-slate-800/70 text-slate-100'
-                  : 'border-orange-100 bg-orange-50/60 text-slate-900'
-              }`}
-            >
-              <MapPin
-                className={`h-4 w-4 shrink-0 ${
-                  isDark ? 'text-orange-300' : 'text-orange-600'
-                }`}
-              />
+            <div className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 ${detailRowClass}`}>
+              <MapPin className={`h-4 w-4 shrink-0 ${iconClass}`} />
               <span className="font-semibold">{profile.residence}</span>
             </div>
           )}
           {profile.credentials && (
-            <div
-              className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 ${
-                isDark
-                  ? 'border-slate-700/80 bg-slate-800/70 text-slate-100'
-                  : 'border-orange-100 bg-orange-50/60 text-slate-900'
-              }`}
-            >
-              <Briefcase
-                className={`h-4 w-4 shrink-0 ${
-                  isDark ? 'text-orange-300' : 'text-orange-600'
-                }`}
-              />
+            <div className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 ${detailRowClass}`}>
+              <Briefcase className={`h-4 w-4 shrink-0 ${iconClass}`} />
               <span className="font-semibold">{profile.credentials}</span>
             </div>
           )}
@@ -218,8 +174,8 @@ export const ProfileDetailsModal: React.FC<ProfileDetailsModalProps> = ({
             <p
               className={`rounded-2xl border p-3.5 leading-relaxed ${
                 isDark
-                  ? 'border-slate-700 bg-slate-800/70 text-slate-200'
-                  : 'border-orange-200 bg-orange-50/50 text-slate-800'
+                  ? 'border-[#262626] bg-[#171717] text-neutral-100'
+                  : 'border-[#d89aa8] bg-[#fdf2f4]/80 text-[#4a0e1c]'
               }`}
             >
               {profile.bioNotes}
@@ -230,13 +186,13 @@ export const ProfileDetailsModal: React.FC<ProfileDetailsModalProps> = ({
         {canViewDoctorFinancials && docFin && (
           <div
             className={`mt-4 space-y-3 border-t pt-4 ${
-              isDark ? 'border-slate-700' : 'border-orange-200'
+              isDark ? 'border-[#262626]' : 'border-[#e3a7b5]'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
               <span
                 className={`text-xs font-black ${
-                  isDark ? 'text-orange-300' : 'text-orange-800'
+                  isDark ? 'text-[#e3a7b5]' : 'text-[#5c1222]'
                 }`}
               >
                 {isAr
@@ -264,20 +220,20 @@ export const ProfileDetailsModal: React.FC<ProfileDetailsModalProps> = ({
               <div
                 className={`rounded-xl border p-2.5 ${
                   isDark
-                    ? 'border-slate-700 bg-slate-800/80 text-slate-100'
-                    : 'border-orange-200 bg-orange-50/75 text-slate-900'
+                    ? 'border-[#262626] bg-[#171717] text-white'
+                    : 'border-[#e3a7b5] bg-[#fdf2f4] text-[#3b0814]'
                 }`}
               >
                 <div
                   className={`font-bold ${
-                    isDark ? 'text-slate-400' : 'text-slate-600'
+                    isDark ? 'text-neutral-300' : 'text-[#5c1222]'
                   }`}
                 >
                   {isAr ? 'الإيرادات' : 'Income'}
                 </div>
                 <div
                   className={`mt-0.5 font-black ${
-                    isDark ? 'text-orange-300' : 'text-orange-700'
+                    isDark ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                   }`}
                 >
                   {docFin.income}
@@ -286,13 +242,13 @@ export const ProfileDetailsModal: React.FC<ProfileDetailsModalProps> = ({
               <div
                 className={`rounded-xl border p-2.5 ${
                   isDark
-                    ? 'border-slate-700 bg-slate-800/80 text-slate-100'
-                    : 'border-orange-200 bg-orange-50/75 text-slate-900'
+                    ? 'border-[#262626] bg-[#171717] text-white'
+                    : 'border-[#e3a7b5] bg-[#fdf2f4] text-[#3b0814]'
                 }`}
               >
                 <div
                   className={`font-bold ${
-                    isDark ? 'text-slate-400' : 'text-slate-600'
+                    isDark ? 'text-neutral-300' : 'text-[#5c1222]'
                   }`}
                 >
                   {isAr ? 'التكاليف' : 'Costs'}
@@ -308,20 +264,20 @@ export const ProfileDetailsModal: React.FC<ProfileDetailsModalProps> = ({
               <div
                 className={`rounded-xl border p-2.5 ${
                   isDark
-                    ? 'border-slate-700 bg-slate-800/80 text-slate-100'
-                    : 'border-orange-200 bg-orange-50/75 text-slate-900'
+                    ? 'border-[#262626] bg-[#171717] text-white'
+                    : 'border-[#e3a7b5] bg-[#fdf2f4] text-[#3b0814]'
                 }`}
               >
                 <div
                   className={`font-bold ${
-                    isDark ? 'text-slate-400' : 'text-slate-600'
+                    isDark ? 'text-neutral-300' : 'text-[#5c1222]'
                   }`}
                 >
                   {isAr ? 'الصافي' : 'Net'}
                 </div>
                 <div
                   className={`mt-0.5 font-black ${
-                    isDark ? 'text-orange-200' : 'text-orange-900'
+                    isDark ? 'text-[#f9dce2]' : 'text-[#4a0e1c]'
                   }`}
                 >
                   {docFin.net}
@@ -336,8 +292,8 @@ export const ProfileDetailsModal: React.FC<ProfileDetailsModalProps> = ({
                     key={entry.id || idx}
                     className={`flex items-center justify-between rounded-xl border px-3 py-2 ${
                       isDark
-                        ? 'border-slate-700 bg-slate-800/70 text-slate-100'
-                        : 'border-orange-200 bg-orange-50/50 text-slate-900'
+                        ? 'border-[#262626] bg-[#171717] text-white'
+                        : 'border-[#e3a7b5] bg-[#fdf2f4]/75 text-[#3b0814]'
                     }`}
                   >
                     <span className="truncate font-bold">{entry.patientName}</span>
@@ -348,8 +304,8 @@ export const ProfileDetailsModal: React.FC<ProfileDetailsModalProps> = ({
                             ? 'text-rose-300'
                             : 'text-rose-700'
                           : isDark
-                          ? 'text-orange-300'
-                          : 'text-orange-700'
+                          ? 'text-[#e3a7b5]'
+                          : 'text-[#7f1d32]'
                       }`}
                     >
                       {entry.type === 'OPERATIONAL_EXPENSE' ? '-' : '+'}
@@ -360,7 +316,7 @@ export const ProfileDetailsModal: React.FC<ProfileDetailsModalProps> = ({
               ) : (
                 <p
                   className={`font-semibold ${
-                    isDark ? 'text-slate-400' : 'text-slate-600'
+                    isDark ? 'text-neutral-400' : 'text-[#5c1222]'
                   }`}
                 >
                   {isAr

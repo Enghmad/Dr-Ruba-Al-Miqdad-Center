@@ -8,8 +8,8 @@
 
   --mc-bg-page: #f1f5f9;
   --mc-bg-surface: #ffffff;
-  --mc-bg-subtle: #fff7ed;
-  --mc-bg-soft-accent: #ffedd5;
+  --mc-bg-subtle: #fdf2f4;
+  --mc-bg-soft-accent: #f9dce2;
   --mc-bg-input: #ffffff;
 
   --mc-text-primary: #000000;
@@ -18,19 +18,19 @@
   --mc-text-on-accent: #ffffff;
 
   --mc-border: #e2e8f0;
-  --mc-border-accent: #fdba74;
+  --mc-border-accent: #d89aa8;
   --mc-border-input: #cbd5e1;
 
-  --mc-accent: #ea580c;
-  --mc-accent-hover: #c2410c;
-  --mc-accent-gradient: linear-gradient(135deg, #ea580c 0%, #f97316 100%);
-  --mc-header-gradient: linear-gradient(90deg, #fff7ed 0%, #ffedd5 55%, #fed7aa 100%);
+  --mc-accent: #7f1d32;
+  --mc-accent-hover: #5c1222;
+  --mc-accent-gradient: linear-gradient(135deg, #4a0e1c 0%, #7f1d32 55%, #a8324c 100%);
+  --mc-header-gradient: linear-gradient(90deg, #fdf2f4 0%, #f5d0d8 55%, #e3a7b5 100%);
   --mc-shadow-card: 0 4px 18px rgba(15, 23, 42, 0.05);
-  --mc-shadow-accent: 0 6px 16px rgba(234, 88, 12, 0.22);
+  --mc-shadow-accent: 0 6px 16px rgba(127, 29, 50, 0.24);
 }
 
 /* =========================================================
-   نظام المتغيرات اللونية: الوضع الداكن (أسود وفحمي + برتقالي)
+   نظام المتغيرات اللونية: الوضع الداكن (أسود وفحمي + خمري)
    ========================================================= */
 .dark,
 [data-theme="dark"] {
@@ -39,7 +39,7 @@
   --mc-bg-page: #000000;
   --mc-bg-surface: #121212;
   --mc-bg-subtle: #171717;
-  --mc-bg-soft-accent: rgba(249, 115, 22, 0.16);
+  --mc-bg-soft-accent: rgba(168, 50, 76, 0.2);
   --mc-bg-input: #0a0a0a;
 
   --mc-text-primary: #ffffff;
@@ -48,15 +48,15 @@
   --mc-text-on-accent: #ffffff;
 
   --mc-border: #262626;
-  --mc-border-accent: rgba(251, 146, 60, 0.45);
+  --mc-border-accent: rgba(216, 154, 168, 0.45);
   --mc-border-input: #262626;
 
-  --mc-accent: #f97316;
-  --mc-accent-hover: #ea580c;
-  --mc-accent-gradient: linear-gradient(135deg, #c2410c 0%, #ea580c 55%, #f97316 100%);
-  --mc-header-gradient: linear-gradient(90deg, #000000 0%, #121212 60%, #1f1108 100%);
+  --mc-accent: #a8324c;
+  --mc-accent-hover: #7f1d32;
+  --mc-accent-gradient: linear-gradient(135deg, #3b0814 0%, #6b1427 55%, #a8324c 100%);
+  --mc-header-gradient: linear-gradient(90deg, #000000 0%, #121212 60%, #240b12 100%);
   --mc-shadow-card: 0 8px 24px rgba(0, 0, 0, 0.65);
-  --mc-shadow-accent: 0 6px 18px rgba(234, 88, 12, 0.32);
+  --mc-shadow-accent: 0 6px 18px rgba(127, 29, 50, 0.36);
 }
 
 @layer base {
@@ -130,7 +130,7 @@ body * {
   .mc-input:focus {
     border-color: var(--mc-accent);
     outline: none;
-    box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.22);
+    box-shadow: 0 0 0 3px rgba(168, 50, 76, 0.24);
   }
 
   .mc-btn-primary {
@@ -144,15 +144,15 @@ body * {
   }
 
   .mc-notice-light-grad {
-    background-image: linear-gradient(90deg, #fff7ed 0%, #ffedd5 55%, #fed7aa 100%);
-    border-color: #fb923c;
+    background-image: linear-gradient(90deg, #fdf2f4 0%, #f5d0d8 55%, #e3a7b5 100%);
+    border-color: #9e2a43;
     color: #000000;
   }
 
   .dark .mc-notice-light-grad,
   [data-theme="dark"] .mc-notice-light-grad {
-    background-image: linear-gradient(90deg, #121212 0%, #171717 55%, #241207 100%);
-    border-color: rgba(251, 146, 60, 0.45);
+    background-image: linear-gradient(90deg, #121212 0%, #171717 55%, #2b0d16 100%);
+    border-color: rgba(216, 154, 168, 0.45);
     color: #ffffff;
   }
 
@@ -250,8 +250,8 @@ body * {
 .dark .bg-slate-50,
 .dark .bg-gray-50,
 .dark .bg-neutral-50,
-.dark .bg-orange-50,
-.dark .bg-orange-50\/75,
+.dark .bg-rose-50,
+.dark .bg-rose-50\/75,
 .dark .bg-slate-950,
 .dark .bg-gray-950,
 .dark .bg-slate-900,
@@ -260,8 +260,8 @@ body * {
 [data-theme="dark"] .bg-slate-50,
 [data-theme="dark"] .bg-gray-50,
 [data-theme="dark"] .bg-neutral-50,
-[data-theme="dark"] .bg-orange-50,
-[data-theme="dark"] .bg-orange-50\/75,
+[data-theme="dark"] .bg-rose-50,
+[data-theme="dark"] .bg-rose-50\/75,
 [data-theme="dark"] .bg-slate-950,
 [data-theme="dark"] .bg-gray-950,
 [data-theme="dark"] .bg-slate-900,
@@ -389,34 +389,34 @@ img[src*="shamcash" i],
 /* =========================================================
    إصلاح صناديق شام كاش والشارات وبطاقة ملف المريض في الوضع الداكن
    ========================================================= */
-.dark [class*="bg-orange-50"],
-.dark [class*="bg-orange-100"],
-.dark [class*="bg-amber-50"],
-.dark [class*="bg-amber-100"],
-[data-theme="dark"] [class*="bg-orange-50"],
-[data-theme="dark"] [class*="bg-orange-100"],
-[data-theme="dark"] [class*="bg-amber-50"],
-[data-theme="dark"] [class*="bg-amber-100"] {
+.dark [class*="bg-rose-50"],
+.dark [class*="bg-rose-100"],
+.dark [class*="bg-red-50"],
+.dark [class*="bg-red-100"],
+[data-theme="dark"] [class*="bg-rose-50"],
+[data-theme="dark"] [class*="bg-rose-100"],
+[data-theme="dark"] [class*="bg-red-50"],
+[data-theme="dark"] [class*="bg-red-100"] {
   background-color: #171717 !important;
-  border-color: rgba(251, 146, 60, 0.45) !important;
+  border-color: rgba(216, 154, 168, 0.45) !important;
   color: #ffffff !important;
 }
 
-.dark [class*="bg-orange-"] .bg-white,
-.dark [style*="ea580c"] .bg-white,
-.dark [style*="f97316"] .bg-white,
-[data-theme="dark"] [class*="bg-orange-"] .bg-white,
-[data-theme="dark"] [style*="ea580c"] .bg-white,
-[data-theme="dark"] [style*="f97316"] .bg-white {
+.dark [class*="bg-rose-"] .bg-white,
+.dark [style*="7f1d32"] .bg-white,
+.dark [style*="a8324c"] .bg-white,
+[data-theme="dark"] [class*="bg-rose-"] .bg-white,
+[data-theme="dark"] [style*="7f1d32"] .bg-white,
+[data-theme="dark"] [style*="a8324c"] .bg-white {
   background-color: #121212 !important;
   color: #ffffff !important;
 }
 
-.dark [class*="bg-orange-"] p,
-.dark [class*="bg-orange-"] span,
-.dark [class*="bg-orange-"] div,
-[data-theme="dark"] [class*="bg-orange-"] p,
-[data-theme="dark"] [class*="bg-orange-"] span,
-[data-theme="dark"] [class*="bg-orange-"] div {
+.dark [class*="bg-rose-"] p,
+.dark [class*="bg-rose-"] span,
+.dark [class*="bg-rose-"] div,
+[data-theme="dark"] [class*="bg-rose-"] p,
+[data-theme="dark"] [class*="bg-rose-"] span,
+[data-theme="dark"] [class*="bg-rose-"] div {
   color: #ffffff;
 }

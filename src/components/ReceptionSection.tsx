@@ -111,7 +111,7 @@ export interface ReceptionSectionProps {
 type ReplyStatus = NonNullable<ReceptionReplyInfo['status']>;
 
 const primaryBtnStyle: React.CSSProperties = {
-  background: 'linear-gradient(90deg, #ea580c 0%, #f97316 55%, #fb923c 100%)',
+  background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 55%, #a8324c 100%)',
   color: '#ffffff',
 };
 
@@ -232,11 +232,11 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
 
   const bannerStyle: React.CSSProperties = darkModeActive
     ? {
-        background: 'linear-gradient(90deg, #121212 0%, #1c140e 55%, #2b170b 100%)',
+        background: 'linear-gradient(90deg, #121212 0%, #240b12 55%, #3b0814 100%)',
         color: '#ffffff',
       }
     : {
-        background: 'linear-gradient(90deg, #ea580c 0%, #f97316 52%, #fb923c 100%)',
+        background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 52%, #a8324c 100%)',
         color: '#ffffff',
       };
 
@@ -543,9 +543,9 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
     win.document.write(`
       <html dir="${isAr ? 'rtl' : 'ltr'}" lang="${language}"><head><meta charset="utf-8" />
       <title>${isAr ? 'بطاقة مراجع' : 'Patient Card'} - ${escapeCardHtml(card.cardNumber)}</title>
-      <style>body{font-family:Tahoma,Arial,sans-serif;padding:24px;background:#f8fafc}.card{max-width:520px;margin:0 auto;background:#fff;border:2px solid #ea580c;border-radius:16px;padding:20px}.header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #fed7aa;padding-bottom:12px;margin-bottom:14px}.badge{background:#ea580c;color:#fff;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:bold}.row{margin:8px 0;font-size:14px}.label{font-weight:bold;color:#9a3412}</style></head><body>
+      <style>body{font-family:Tahoma,Arial,sans-serif;padding:24px;background:#fdf2f4}.card{max-width:520px;margin:0 auto;background:#fff;border:2px solid #7f1d32;border-radius:16px;padding:20px}.header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e3a7b5;padding-bottom:12px;margin-bottom:14px}.badge{background:#7f1d32;color:#fff;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:bold}.row{margin:8px 0;font-size:14px}.label{font-weight:bold;color:#4a0e1c}</style></head><body>
       <div class="card">
-        <div class="header"><div><h3 style="margin:0;color:#9a3412;">${isAr ? 'بطاقة تسجيل مراجع' : 'Patient Registration Card'}</h3><small style="color:#64748b;">${escapeCardHtml(card.issuedAt)}</small></div><span class="badge">${escapeCardHtml(card.cardNumber)}</span></div>
+        <div class="header"><div><h3 style="margin:0;color:#4a0e1c;">${isAr ? 'بطاقة تسجيل مراجع' : 'Patient Registration Card'}</h3><small style="color:#64748b;">${escapeCardHtml(card.issuedAt)}</small></div><span class="badge">${escapeCardHtml(card.cardNumber)}</span></div>
         <div class="row"><span class="label">${isAr ? 'الاسم الكامل:' : 'Full Name:'}</span> ${escapeCardHtml(card.patient.fullName)}</div>
         <div class="row"><span class="label">${isAr ? 'العمر:' : 'Age:'}</span> ${escapeCardHtml(String(card.patient.age))} ${isAr ? 'سنة' : 'yrs'}</div>
         <div class="row"><span class="label">${isAr ? 'رقم الهاتف:' : 'Phone:'}</span> ${escapeCardHtml(card.patient.phone || '-')}</div>
@@ -570,8 +570,8 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
         onClick={() => onPick('CAN_COME_NOW', buildQuickReply('CAN_COME_NOW', slotVal, isAr))}
         className={`rounded-lg border px-2.5 py-1 text-[11px] font-black transition ${
           darkModeActive
-            ? 'border-orange-400/40 bg-orange-500/15 text-white hover:bg-orange-500/25'
-            : 'border-orange-300 bg-orange-50 text-black hover:bg-orange-100'
+            ? 'border-[#d89aa8]/45 bg-[#a8324c]/20 text-[#f9dce2] hover:bg-[#a8324c]/30'
+            : 'border-[#d89aa8] bg-[#fdf2f4] text-[#3b0814] hover:bg-[#f9dce2]'
         }`}
       >
         {isAr ? 'يمكنه المجيء الآن' : 'Can Come Now'}
@@ -583,8 +583,8 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
         }
         className={`rounded-lg border px-2.5 py-1 text-[11px] font-black transition ${
           darkModeActive
-            ? 'border-rose-500/40 bg-rose-950/60 text-white hover:bg-rose-900/70'
-            : 'border-rose-300 bg-rose-50 text-black hover:bg-rose-100'
+            ? 'border-rose-500/45 bg-rose-950/65 text-rose-200 hover:bg-rose-900/75'
+            : 'border-rose-300 bg-rose-50 text-rose-900 hover:bg-rose-100'
         }`}
       >
         {isAr ? 'الدكتور معطل / وقت آخر' : 'Doctor Off / Another Time'}
@@ -597,14 +597,14 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
       <div
         style={bannerStyle}
         className={`flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-6 ${
-          darkModeActive ? 'border-[#262626]' : 'border-orange-300/60'
+          darkModeActive ? 'border-[#262626]' : 'border-[#d89aa8]/70'
         }`}
       >
         <div className="flex items-center gap-3">
           <span
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
               darkModeActive
-                ? 'border-orange-400/35 bg-orange-500/15 text-orange-300'
+                ? 'border-[#d89aa8]/40 bg-[#a8324c]/20 text-[#f9dce2]'
                 : 'border-white/35 bg-white/15 text-white'
             }`}
           >
@@ -614,7 +614,11 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
             <h2 className="text-sm font-black tracking-tight text-white sm:text-base">
               {isAr ? 'الاستقبال ومتابعة مراحل المرضى' : 'Reception & Patient Stages'}
             </h2>
-            <p className="mt-0.5 text-[11px] font-semibold text-white">
+            <p
+              className={`mt-0.5 text-[11px] font-semibold ${
+                darkModeActive ? 'text-[#f9dce2]' : 'text-[#fdf2f4]'
+              }`}
+            >
               {isAr
                 ? `إجمالي المراجعين المسجلين: ${patients.length} — تحديد المواعيد وتأكيد الدفع وإدارة الانتظار وحذف الموعد عند تأكيد العربون`
                 : `Registered patients: ${patients.length} — Slot management, payment confirmation, waitlist & deposit-confirmed slot removal`}
@@ -628,8 +632,8 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
             onClick={() => setShowSlotsManager((p) => !p)}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-black transition ${
               darkModeActive
-                ? 'border-orange-400/40 bg-[#171717] text-white hover:bg-[#262626]'
-                : 'border-orange-200 bg-white text-black hover:bg-orange-50'
+                ? 'border-[#d89aa8]/45 bg-[#121212] text-[#f9dce2] hover:bg-[#240b12]'
+                : 'border-[#d89aa8] bg-white text-[#4a0e1c] hover:bg-[#fdf2f4]'
             }`}
           >
             <CalendarClock className="h-4 w-4" />
@@ -649,8 +653,8 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
               }}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-black transition hover:brightness-105 active:scale-[0.99] ${
                 darkModeActive
-                  ? 'border border-orange-400/40 bg-[#171717] text-white hover:bg-[#262626]'
-                  : 'bg-white text-black shadow-2xs hover:bg-orange-50'
+                  ? 'border border-[#d89aa8]/45 bg-[#121212] text-[#f9dce2] hover:bg-[#240b12]'
+                  : 'bg-white text-[#4a0e1c] shadow-2xs hover:bg-[#fdf2f4]'
               }`}
             >
               <UserPlus className="h-4 w-4" />
@@ -668,7 +672,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
             <div className="flex items-center justify-between gap-2">
               <h3
                 className={`text-xs font-black tracking-wide ${
-                  darkModeActive ? 'text-orange-300' : 'text-orange-800'
+                  darkModeActive ? 'text-[#e3a7b5]' : 'text-[#5c1222]'
                 }`}
               >
                 {isAr
@@ -684,7 +688,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                   className={`flex flex-col justify-between rounded-xl border p-3.5 text-xs ${
                     darkModeActive
                       ? 'border-[#262626] bg-[#121212] text-white'
-                      : 'border-orange-200 bg-white text-black'
+                      : 'border-[#e3a7b5] bg-white text-[#3b0814]'
                   }`}
                 >
                   <div>
@@ -696,7 +700,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                         </div>
                         <div
                           className={`mt-1 font-black ${
-                            darkModeActive ? 'text-orange-300' : 'text-orange-700'
+                            darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                           }`}
                         >
                           {reqItem.preferredSlot} • {reqItem.depositAmount}{' '}
@@ -706,8 +710,8 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                       <span
                         className={`rounded-lg border px-2 py-0.5 text-[10px] font-black ${
                           darkModeActive
-                            ? 'border-orange-400/35 bg-[#171717] text-white'
-                            : 'border-orange-300 bg-orange-100 text-black'
+                            ? 'border-[#d89aa8]/40 bg-[#a8324c]/20 text-[#f9dce2]'
+                            : 'border-[#d89aa8] bg-[#fdf2f4] text-[#5c1222]'
                         }`}
                       >
                         {reqItem.createdAt}
@@ -723,7 +727,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
 
                   <div
                     className={`mt-3 flex flex-wrap items-center gap-2 border-t pt-2.5 ${
-                      darkModeActive ? 'border-[#262626]' : 'border-orange-200/80'
+                      darkModeActive ? 'border-[#262626]' : 'border-[#e3a7b5]'
                     }`}
                   >
                     {onApproveBookingRequest && (
@@ -748,7 +752,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                         onClick={() => onRejectBookingRequest(reqItem.requestId)}
                         className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-[11px] font-black transition ${
                           darkModeActive
-                            ? 'border-rose-500/40 bg-[#171717] text-rose-300 hover:bg-[#262626]'
+                            ? 'border-rose-500/45 bg-rose-950/65 text-rose-200 hover:bg-rose-900/75'
                             : 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100'
                         }`}
                       >
@@ -768,7 +772,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Clock
-                  className={`h-4 w-4 ${darkModeActive ? 'text-orange-300' : 'text-orange-700'}`}
+                  className={`h-4 w-4 ${darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'}`}
                 />
                 <h3 className="text-sm font-black">
                   {isAr
@@ -855,8 +859,8 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
               <div
                 className={`rounded-xl border p-3 text-xs font-black ${
                   darkModeActive
-                    ? 'border-amber-400/40 bg-[#121212] text-white'
-                    : 'border-amber-400 bg-amber-50 text-black'
+                    ? 'border-rose-500/45 bg-rose-950/65 text-rose-200'
+                    : 'border-rose-300 bg-rose-50 text-rose-900'
                 }`}
               >
                 {isAr
@@ -873,8 +877,8 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                 <div
                   className={`rounded-xl border p-3 text-xs font-black ${
                     darkModeActive
-                      ? 'border-orange-400/40 bg-[#121212] text-white'
-                      : 'border-orange-300 bg-orange-50 text-black'
+                      ? 'border-[#d89aa8]/45 bg-[#121212] text-[#f9dce2]'
+                      : 'border-[#d89aa8] bg-[#fdf2f4] text-[#3b0814]'
                   }`}
                 >
                   {isAr
@@ -889,7 +893,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                       className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-black ${
                         darkModeActive
                           ? 'border-[#262626] bg-[#121212] text-white'
-                          : 'border-orange-300 bg-white text-black'
+                          : 'border-[#d89aa8] bg-white text-[#3b0814]'
                       }`}
                     >
                       {editingSlotIndex === idx ? (
@@ -898,7 +902,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                             type="text"
                             value={editingSlotValue}
                             onChange={(e) => setEditingSlotValue(e.target.value)}
-                            className="rounded border border-orange-400 bg-transparent px-2 py-0.5 text-xs font-bold"
+                            className="rounded border border-[#7f1d32] bg-transparent px-2 py-0.5 text-xs font-bold"
                           />
                           <button
                             type="button"
@@ -952,7 +956,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
             </div>
 
             {cancelledSlots.length > 0 && (
-              <div className="space-y-2 border-t border-orange-200/70 pt-3 dark:border-[#262626]">
+              <div className="space-y-2 border-t border-[#e3a7b5] pt-3 dark:border-[#262626]">
                 <div className="text-xs font-black">
                   {isAr ? 'مواعيد ملغاة / محذوفة يمكن إعادة فتحها:' : 'Cancelled / Freed Slots:'}
                 </div>
@@ -964,8 +968,8 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                       onClick={() => handleReopenCancelledSlot(cSlot)}
                       className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-black transition ${
                         darkModeActive
-                          ? 'border-orange-400/40 bg-[#121212] text-white hover:bg-[#262626]'
-                          : 'border-orange-300 bg-white text-black hover:bg-orange-50'
+                          ? 'border-[#d89aa8]/45 bg-[#121212] text-[#f9dce2] hover:bg-[#240b12]'
+                          : 'border-[#d89aa8] bg-white text-[#4a0e1c] hover:bg-[#fdf2f4]'
                       }`}
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
@@ -984,7 +988,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
           <div className={`mb-5 space-y-2.5 p-4 text-xs ${subCardClasses}`}>
             <div className="flex items-center gap-2">
               <Users
-                className={`h-4 w-4 ${darkModeActive ? 'text-orange-300' : 'text-orange-700'}`}
+                className={`h-4 w-4 ${darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'}`}
               />
               <h3 className="text-xs font-black">
                 {isAr
@@ -999,7 +1003,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                   className={`flex items-start justify-between gap-2 rounded-xl border p-3 ${
                     darkModeActive
                       ? 'border-[#262626] bg-[#121212] text-white'
-                      : 'border-orange-200 bg-white text-black'
+                      : 'border-[#e3a7b5] bg-white text-[#3b0814]'
                   }`}
                 >
                   <div>
@@ -1013,7 +1017,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                     <button
                       type="button"
                       onClick={() => onRemoveWaitlistEntry(w.id)}
-                      className="rounded-lg border border-orange-300 px-2 py-1 text-[11px] font-black dark:border-[#262626]"
+                      className="rounded-lg border border-[#d89aa8] px-2 py-1 text-[11px] font-black dark:border-[#262626]"
                     >
                       {isAr ? 'إزالة' : 'Remove'}
                     </button>
@@ -1032,7 +1036,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
             <div className="mb-3.5 flex items-center justify-between gap-2">
               <h3
                 className={`text-sm font-black ${
-                  darkModeActive ? 'text-orange-300' : 'text-orange-800'
+                  darkModeActive ? 'text-[#e3a7b5]' : 'text-[#5c1222]'
                 }`}
               >
                 {isAr
@@ -1053,8 +1057,8 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
               <div
                 className={`mb-3 rounded-xl border px-3.5 py-2 text-xs font-black ${
                   darkModeActive
-                    ? 'border-rose-500/40 bg-[#121212] text-white'
-                    : 'border-rose-300 bg-rose-50 text-black'
+                    ? 'border-rose-500/45 bg-rose-950/65 text-rose-200'
+                    : 'border-rose-300 bg-rose-50 text-rose-900'
                 }`}
               >
                 {formError}
@@ -1065,8 +1069,8 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
               <div
                 className={`mb-3 rounded-xl border px-3.5 py-2.5 text-xs font-black ${
                   darkModeActive
-                    ? 'border-orange-400/45 bg-[#121212] text-white'
-                    : 'border-orange-400 bg-orange-50 text-black'
+                    ? 'border-[#d89aa8]/45 bg-[#121212] text-[#f9dce2]'
+                    : 'border-[#d89aa8] bg-[#fdf2f4] text-[#3b0814]'
                 }`}
               >
                 {isAr
@@ -1079,13 +1083,13 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
               <div
                 className={`mb-3 flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-black ${
                   darkModeActive
-                    ? 'border-amber-400/40 bg-[#121212] text-white'
-                    : 'border-amber-400 bg-amber-50 text-black'
+                    ? 'border-rose-500/45 bg-rose-950/65 text-rose-200'
+                    : 'border-rose-300 bg-rose-50 text-rose-900'
                 }`}
               >
                 <AlertTriangle
                   className={`h-4 w-4 shrink-0 ${
-                    darkModeActive ? 'text-amber-300' : 'text-amber-700'
+                    darkModeActive ? 'text-rose-300' : 'text-rose-700'
                   }`}
                 />
                 <span>
@@ -1176,7 +1180,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                   <>
                     <CalendarClock
                       className={`h-3.5 w-3.5 ${
-                        darkModeActive ? 'text-orange-300' : 'text-orange-600'
+                        darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                       }`}
                     />
                     <span>
@@ -1247,18 +1251,18 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
               className={`mt-3.5 rounded-xl border p-3.5 ${
                 darkModeActive
                   ? 'border-[#262626] bg-[#121212]'
-                  : 'border-orange-200 bg-white'
+                  : 'border-[#e3a7b5] bg-white'
               }`}
             >
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <span
                   className={`inline-flex items-center gap-1.5 font-black ${
-                    darkModeActive ? 'text-orange-300' : 'text-orange-800'
+                    darkModeActive ? 'text-[#e3a7b5]' : 'text-[#5c1222]'
                   }`}
                 >
                   <MessageSquareReply
                     className={`h-3.5 w-3.5 ${
-                      darkModeActive ? 'text-orange-300' : 'text-orange-600'
+                      darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                     }`}
                   />
                   {isAr
@@ -1286,8 +1290,8 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
             <div
               className={`mt-3.5 flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 ${
                 darkModeActive
-                  ? 'border-orange-400/35 bg-[#121212]'
-                  : 'border-orange-300 bg-orange-50/90'
+                  ? 'border-[#d89aa8]/40 bg-[#121212]'
+                  : 'border-[#d89aa8] bg-[#fdf2f4]'
               }`}
             >
               <input
@@ -1295,7 +1299,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                 type="checkbox"
                 checked={depositConfirmed}
                 onChange={(e) => setDepositConfirmed(e.target.checked)}
-                className="h-4 w-4 rounded accent-orange-600"
+                className="h-4 w-4 rounded accent-[#7f1d32]"
               />
               <label
                 htmlFor="deposit-confirmed-checkbox"
@@ -1303,7 +1307,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
               >
                 <CheckCircle2
                   className={`h-4 w-4 shrink-0 ${
-                    darkModeActive ? 'text-orange-300' : 'text-orange-600'
+                    darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                   }`}
                 />
                 <span>
@@ -1321,7 +1325,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                 className={`rounded-lg border px-4 py-1.5 font-black transition ${
                   darkModeActive
                     ? 'border-[#262626] bg-[#121212] text-white hover:bg-[#171717]'
-                    : 'border-orange-200 bg-white text-black hover:bg-orange-50'
+                    : 'border-[#d89aa8] bg-white text-[#4a0e1c] hover:bg-[#fdf2f4]'
                 }`}
               >
                 {isAr ? 'إلغاء' : 'Cancel'}
@@ -1341,18 +1345,18 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
         {issuedCard && (
           <div
             className={`mb-5 border-2 p-4 sm:p-5 text-xs ${subCardClasses} ${
-              darkModeActive ? 'border-orange-400/50' : 'border-orange-400'
+              darkModeActive ? 'border-[#d89aa8]/55' : 'border-[#7f1d32]'
             }`}
           >
             <div
               className={`mb-3 flex flex-wrap items-center justify-between gap-2 border-b pb-3 ${
-                darkModeActive ? 'border-[#262626]' : 'border-orange-200'
+                darkModeActive ? 'border-[#262626]' : 'border-[#e3a7b5]'
               }`}
             >
               <div className="flex items-center gap-2">
                 <IdCard
                   className={`h-4 w-4 ${
-                    darkModeActive ? 'text-orange-300' : 'text-orange-600'
+                    darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                   }`}
                 />
                 <span className="text-sm font-black">
@@ -1361,8 +1365,8 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                 <span
                   className={`rounded-lg border px-2.5 py-0.5 text-[11px] font-black ${
                     darkModeActive
-                      ? 'border-orange-400/35 bg-[#121212] text-white'
-                      : 'border-orange-300 bg-orange-100 text-black'
+                      ? 'border-[#d89aa8]/40 bg-[#a8324c]/20 text-[#f9dce2]'
+                      : 'border-[#d89aa8] bg-[#fdf2f4] text-[#5c1222]'
                   }`}
                 >
                   {issuedCard.cardNumber}
@@ -1383,8 +1387,8 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                   onClick={() => onSelectPatientReport(issuedCard.patient.id)}
                   className={`rounded-lg border px-3 py-1.5 font-black transition ${
                     darkModeActive
-                      ? 'border-orange-400/40 bg-[#121212] text-white hover:bg-[#171717]'
-                      : 'border-orange-300 bg-orange-50 text-black hover:bg-orange-100'
+                      ? 'border-[#d89aa8]/45 bg-[#121212] text-[#f9dce2] hover:bg-[#240b12]'
+                      : 'border-[#d89aa8] bg-[#fdf2f4] text-[#4a0e1c] hover:bg-[#f9dce2]'
                   }`}
                 >
                   {isAr ? 'فتح ملف الرحلة' : 'Open Journey'}
@@ -1458,8 +1462,8 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                       <span
                         className={`rounded-lg border px-2.5 py-0.5 text-[11px] font-black ${
                           darkModeActive
-                            ? 'border-orange-400/35 bg-[#121212] text-white'
-                            : 'border-orange-300 bg-orange-100 text-black'
+                            ? 'border-[#d89aa8]/40 bg-[#a8324c]/20 text-[#f9dce2]'
+                            : 'border-[#d89aa8] bg-[#fdf2f4] text-[#5c1222]'
                         }`}
                       >
                         {stageLabels[pt.journeyStage]?.[language] ?? pt.journeyStage}
@@ -1473,7 +1477,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                           aria-label={isAr ? 'حذف المريض' : 'Delete Patient'}
                           className={`rounded-lg border p-1 transition ${
                             darkModeActive
-                              ? 'border-rose-500/40 bg-[#121212] text-rose-300 hover:bg-[#262626]'
+                              ? 'border-rose-500/45 bg-rose-950/65 text-rose-200 hover:bg-rose-900/75'
                               : 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100'
                           }`}
                         >
@@ -1489,14 +1493,14 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                         darkModeActive
                           ? {
                               backgroundColor: '#121212',
-                              color: '#ffffff',
-                              borderColor: 'rgba(251, 146, 60, 0.45)',
+                              color: '#f9dce2',
+                              borderColor: 'rgba(216, 154, 168, 0.45)',
                             }
                           : {
                               background:
-                                'linear-gradient(90deg, #ea580c 0%, #f97316 55%, #fb923c 100%)',
+                                'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 55%, #a8324c 100%)',
                               color: '#ffffff',
-                              borderColor: '#fed7aa',
+                              borderColor: '#d89aa8',
                             }
                       }
                       className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-black"
@@ -1511,7 +1515,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                   {confirmedPayment && (
                     <div
                       className={`mt-2 text-[11px] font-black ${
-                        darkModeActive ? 'text-orange-300' : 'text-orange-700'
+                        darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                       }`}
                     >
                       {isAr ? 'العربون المؤكد:' : 'Confirmed Deposit:'}{' '}
@@ -1528,12 +1532,12 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                       className={`mt-2.5 rounded-xl border p-2.5 text-[11px] ${
                         darkModeActive
                           ? 'border-[#262626] bg-[#121212] text-white'
-                          : 'border-orange-200 bg-white text-black'
+                          : 'border-[#e3a7b5] bg-white text-[#3b0814]'
                       }`}
                     >
                       <div
                         className={`flex items-center justify-between gap-2 font-black ${
-                          darkModeActive ? 'text-orange-300' : 'text-orange-700'
+                          darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                         }`}
                       >
                         <span className="inline-flex items-center gap-1">
@@ -1559,7 +1563,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                       className={`mt-2.5 space-y-2 rounded-xl border p-2.5 ${
                         darkModeActive
                           ? 'border-[#262626] bg-[#121212]'
-                          : 'border-orange-200 bg-white'
+                          : 'border-[#e3a7b5] bg-white'
                       }`}
                     >
                       {renderReplyQuickButtons(replyDraftSlot || ptSlot || '', (t, txt) => {
@@ -1592,8 +1596,8 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                           onClick={() => setActiveReplyPatientId(null)}
                           className={`rounded-lg border px-2.5 py-1 text-[11px] font-black transition ${
                             darkModeActive
-                              ? 'border-[#262626] bg-[#171717] text-white hover:bg-[#262626]'
-                              : 'border-orange-200 bg-white text-black hover:bg-orange-50'
+                              ? 'border-[#262626] bg-[#171717] text-white hover:bg-[#240b12]'
+                              : 'border-[#d89aa8] bg-white text-[#4a0e1c] hover:bg-[#fdf2f4]'
                           }`}
                         >
                           {isAr ? 'إلغاء' : 'Cancel'}
@@ -1620,8 +1624,8 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                       }}
                       className={`mt-2.5 inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-black transition ${
                         darkModeActive
-                          ? 'border-orange-400/40 bg-[#121212] text-white hover:bg-[#171717]'
-                          : 'border-orange-300 bg-orange-50 text-black hover:bg-orange-100'
+                          ? 'border-[#d89aa8]/45 bg-[#121212] text-[#f9dce2] hover:bg-[#240b12]'
+                          : 'border-[#d89aa8] bg-[#fdf2f4] text-[#4a0e1c] hover:bg-[#f9dce2]'
                       }`}
                     >
                       <MessageSquareReply className="h-3.5 w-3.5" />
@@ -1640,7 +1644,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
 
                 <div
                   className={`mt-3.5 border-t pt-3 ${
-                    darkModeActive ? 'border-[#262626]' : 'border-orange-200'
+                    darkModeActive ? 'border-[#262626]' : 'border-[#e3a7b5]'
                   }`}
                 >
                   <label className="mb-1 block text-[11px] font-black">

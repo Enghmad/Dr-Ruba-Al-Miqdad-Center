@@ -60,7 +60,7 @@ export interface FinanceSectionProps {
 }
 
 const primaryBtnStyle: React.CSSProperties = {
-  background: 'linear-gradient(90deg, #ea580c 0%, #f97316 55%, #fb923c 100%)',
+  background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 55%, #a8324c 100%)',
   color: '#ffffff',
 };
 
@@ -100,16 +100,18 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
     typeof isDark === 'boolean'
       ? isDark
       : cardClasses.includes('bg-slate-900') ||
+        cardClasses.includes('bg-[#121212]') ||
         cardClasses.includes('dark') ||
-        subCardClasses.includes('bg-slate-800');
+        subCardClasses.includes('bg-slate-800') ||
+        subCardClasses.includes('bg-[#171717]');
 
   const bannerStyle: React.CSSProperties = darkModeActive
     ? {
-        background: 'linear-gradient(90deg, #172036 0%, #241812 55%, #3a1d0f 100%)',
-        color: '#f8fafc',
+        background: 'linear-gradient(90deg, #121212 0%, #240b12 55%, #3b0814 100%)',
+        color: '#ffffff',
       }
     : {
-        background: 'linear-gradient(90deg, #ea580c 0%, #f97316 52%, #fb923c 100%)',
+        background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 52%, #a8324c 100%)',
         color: '#ffffff',
       };
 
@@ -118,14 +120,14 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
       <div
         style={bannerStyle}
         className={`flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-6 ${
-          darkModeActive ? 'border-orange-400/30' : 'border-orange-300/60'
+          darkModeActive ? 'border-[#d89aa8]/35' : 'border-[#d89aa8]/70'
         }`}
       >
         <div className="flex items-center gap-3">
           <span
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
               darkModeActive
-                ? 'border-orange-400/35 bg-orange-500/15 text-orange-300'
+                ? 'border-[#d89aa8]/40 bg-[#a8324c]/20 text-[#f9dce2]'
                 : 'border-white/35 bg-white/15 text-white'
             }`}
           >
@@ -139,7 +141,7 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
             </h2>
             <p
               className={`mt-0.5 text-[11px] font-semibold ${
-                darkModeActive ? 'text-slate-300' : 'text-orange-50'
+                darkModeActive ? 'text-[#f9dce2]' : 'text-[#fdf2f4]'
               }`}
             >
               {isAr
@@ -153,7 +155,7 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
           <div
             className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs ${
               darkModeActive
-                ? 'border-slate-700 bg-slate-950/80 text-slate-100'
+                ? 'border-[#262626] bg-black/80 text-white'
                 : 'border-white/40 bg-white/15 text-white'
             }`}
           >
@@ -170,8 +172,8 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
             onClick={onDownloadAdminMonthlyReport}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-black transition hover:brightness-105 ${
               darkModeActive
-                ? 'border border-orange-400/40 bg-slate-900 text-orange-200 hover:bg-slate-800'
-                : 'bg-white text-orange-900 shadow-2xs hover:bg-orange-50'
+                ? 'border border-[#d89aa8]/45 bg-[#121212] text-[#f9dce2] hover:bg-[#240b12]'
+                : 'bg-white text-[#4a0e1c] shadow-2xs hover:bg-[#fdf2f4]'
             }`}
           >
             <Download className="h-3.5 w-3.5" />
@@ -189,14 +191,14 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
           <div className={`p-4 ${subCardClasses}`}>
             <div
               className={`text-xs font-extrabold ${
-                darkModeActive ? 'text-slate-300' : 'text-slate-700'
+                darkModeActive ? 'text-neutral-200' : 'text-[#4a0e1c]'
               }`}
             >
               {isAr ? 'إجمالي الإيرادات' : 'Total Income'}
             </div>
             <div
               className={`mt-1.5 text-xl font-black tracking-tight ${
-                darkModeActive ? 'text-orange-300' : 'text-orange-700'
+                darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
               }`}
             >
               {totalIncome} {currencyLabel('USD')}
@@ -205,7 +207,7 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
           <div className={`p-4 ${subCardClasses}`}>
             <div
               className={`text-xs font-extrabold ${
-                darkModeActive ? 'text-slate-300' : 'text-slate-700'
+                darkModeActive ? 'text-neutral-200' : 'text-[#4a0e1c]'
               }`}
             >
               {isAr ? 'إجمالي المصروفات' : 'Total Expenses'}
@@ -221,14 +223,14 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
           <div className={`p-4 ${subCardClasses}`}>
             <div
               className={`text-xs font-extrabold ${
-                darkModeActive ? 'text-slate-300' : 'text-slate-700'
+                darkModeActive ? 'text-neutral-200' : 'text-[#4a0e1c]'
               }`}
             >
               {isAr ? 'دفعات شام كاش المؤكدة' : 'Verified ShamCash'}
             </div>
             <div
               className={`mt-1.5 text-xl font-black tracking-tight ${
-                darkModeActive ? 'text-orange-200' : 'text-orange-900'
+                darkModeActive ? 'text-[#f9dce2]' : 'text-[#4a0e1c]'
               }`}
             >
               {totalSypConfirmed} {currencyLabel('SYP')}
@@ -239,7 +241,7 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
         <div className="mb-6 space-y-3">
           <h3
             className={`text-xs font-black tracking-wide ${
-              darkModeActive ? 'text-orange-300' : 'text-orange-800'
+              darkModeActive ? 'text-[#e3a7b5]' : 'text-[#5c1222]'
             }`}
           >
             {isAr ? 'الملخص المالي المجمّع حسب الطبيب' : 'Consolidated Summary by Doctor'}
@@ -249,21 +251,21 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
             {byDoctor.map((row) => (
               <div
                 key={row.doctorId}
-                className={`p-4 text-xs transition hover:border-orange-500 ${subCardClasses}`}
+                className={`p-4 text-xs transition hover:border-[#7f1d32] ${subCardClasses}`}
               >
                 <div className="text-sm font-black">{row.doctorName}</div>
                 <div className="mt-2.5 space-y-1.5">
                   <div className="flex justify-between">
                     <span
                       className={`font-bold ${
-                        darkModeActive ? 'text-slate-300' : 'text-slate-700'
+                        darkModeActive ? 'text-neutral-200' : 'text-[#4a0e1c]'
                       }`}
                     >
                       {isAr ? 'الإيرادات:' : 'Income:'}
                     </span>
                     <span
                       className={`font-black ${
-                        darkModeActive ? 'text-orange-300' : 'text-orange-700'
+                        darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                       }`}
                     >
                       {row.income}
@@ -272,7 +274,7 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
                   <div className="flex justify-between">
                     <span
                       className={`font-bold ${
-                        darkModeActive ? 'text-slate-300' : 'text-slate-700'
+                        darkModeActive ? 'text-neutral-200' : 'text-[#4a0e1c]'
                       }`}
                     >
                       {isAr ? 'التكاليف:' : 'Costs:'}
@@ -287,13 +289,13 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
                   </div>
                   <div
                     className={`flex justify-between border-t pt-1.5 ${
-                      darkModeActive ? 'border-slate-700' : 'border-orange-200'
+                      darkModeActive ? 'border-[#262626]' : 'border-[#e3a7b5]'
                     }`}
                   >
                     <span className="font-black">{isAr ? 'الصافي:' : 'Net:'}</span>
                     <span
                       className={`font-black ${
-                        darkModeActive ? 'text-orange-200' : 'text-orange-900'
+                        darkModeActive ? 'text-[#f9dce2]' : 'text-[#4a0e1c]'
                       }`}
                     >
                       {row.net}
@@ -313,7 +315,7 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
               </span>
               <span
                 className={`text-sm font-black ${
-                  darkModeActive ? 'text-orange-300' : 'text-orange-700'
+                  darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                 }`}
               >
                 {isAr ? 'الصافي الإجمالي:' : 'Total Net:'} {netCenterProfit}
@@ -408,7 +410,7 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
             return (
               <div
                 key={rec.id || idx}
-                className={`flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs transition hover:border-orange-500 ${subCardClasses}`}
+                className={`flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs transition hover:border-[#7f1d32] ${subCardClasses}`}
               >
                 <div>
                   <span className="font-black">{rec.patientName}</span>
@@ -417,7 +419,7 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
                       <span className="mx-2 opacity-50">•</span>
                       <span
                         className={`font-semibold ${
-                          darkModeActive ? 'text-slate-400' : 'text-slate-500'
+                          darkModeActive ? 'text-neutral-400' : 'text-neutral-500'
                         }`}
                       >
                         {rec.date}
@@ -427,7 +429,7 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
                   <span className="mx-2 opacity-50">•</span>
                   <span
                     className={`font-semibold ${
-                      darkModeActive ? 'text-slate-300' : 'text-slate-700'
+                      darkModeActive ? 'text-neutral-200' : 'text-[#4a0e1c]'
                     }`}
                   >
                     {rec.specialtyName}
@@ -437,7 +439,7 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
                       <span className="mx-2 opacity-50">•</span>
                       <span
                         className={`font-black ${
-                          darkModeActive ? 'text-orange-300' : 'text-orange-800'
+                          darkModeActive ? 'text-[#e3a7b5]' : 'text-[#5c1222]'
                         }`}
                       >
                         {rec.doctorName}
@@ -452,8 +454,8 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
                         ? 'text-rose-300'
                         : 'text-rose-700'
                       : darkModeActive
-                      ? 'text-orange-300'
-                      : 'text-orange-700'
+                      ? 'text-[#e3a7b5]'
+                      : 'text-[#7f1d32]'
                   }`}
                 >
                   {isExpense ? '-' : '+'}

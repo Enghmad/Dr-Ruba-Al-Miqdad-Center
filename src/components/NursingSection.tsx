@@ -29,7 +29,7 @@ export interface NursingSectionProps {
 }
 
 const primaryBtnStyle: React.CSSProperties = {
-  background: 'linear-gradient(90deg, #ea580c 0%, #f97316 55%, #fb923c 100%)',
+  background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 55%, #a8324c 100%)',
   color: '#ffffff',
 };
 
@@ -59,15 +59,17 @@ export const NursingSection: React.FC<NursingSectionProps> = ({
   const darkModeActive =
     typeof isDark === 'boolean'
       ? isDark
-      : cardClasses.includes('bg-slate-900') || cardClasses.includes('dark');
+      : cardClasses.includes('bg-slate-900') ||
+        cardClasses.includes('bg-[#121212]') ||
+        cardClasses.includes('dark');
 
   const bannerStyle: React.CSSProperties = darkModeActive
     ? {
-        background: 'linear-gradient(90deg, #172036 0%, #241812 55%, #3a1d0f 100%)',
-        color: '#f8fafc',
+        background: 'linear-gradient(90deg, #121212 0%, #240b12 55%, #3b0814 100%)',
+        color: '#ffffff',
       }
     : {
-        background: 'linear-gradient(90deg, #ea580c 0%, #f97316 52%, #fb923c 100%)',
+        background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 52%, #a8324c 100%)',
         color: '#ffffff',
       };
 
@@ -76,14 +78,14 @@ export const NursingSection: React.FC<NursingSectionProps> = ({
       <div
         style={bannerStyle}
         className={`flex items-center justify-between gap-3 border-b px-4 py-3 sm:px-6 ${
-          darkModeActive ? 'border-orange-400/30' : 'border-orange-300/60'
+          darkModeActive ? 'border-[#d89aa8]/35' : 'border-[#d89aa8]/70'
         }`}
       >
         <div className="flex items-center gap-3">
           <span
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
               darkModeActive
-                ? 'border-orange-400/35 bg-orange-500/15 text-orange-300'
+                ? 'border-[#d89aa8]/40 bg-[#a8324c]/20 text-[#f9dce2]'
                 : 'border-white/35 bg-white/15 text-white'
             }`}
           >
@@ -97,7 +99,7 @@ export const NursingSection: React.FC<NursingSectionProps> = ({
             </h2>
             <p
               className={`mt-0.5 text-[11px] font-semibold ${
-                darkModeActive ? 'text-slate-300' : 'text-orange-50'
+                darkModeActive ? 'text-[#f9dce2]' : 'text-[#fdf2f4]'
               }`}
             >
               {isAr
@@ -113,7 +115,7 @@ export const NursingSection: React.FC<NursingSectionProps> = ({
           <div>
             <label
               className={`mb-1 block text-xs font-black ${
-                darkModeActive ? 'text-slate-100' : 'text-slate-900'
+                darkModeActive ? 'text-white' : 'text-[#3b0814]'
               }`}
             >
               {isAr ? 'المريض' : 'Patient'}
@@ -133,7 +135,7 @@ export const NursingSection: React.FC<NursingSectionProps> = ({
           <div>
             <label
               className={`mb-1 block text-xs font-black ${
-                darkModeActive ? 'text-slate-100' : 'text-slate-900'
+                darkModeActive ? 'text-white' : 'text-[#3b0814]'
               }`}
             >
               {isAr ? 'ضغط الدم' : 'Blood Pressure'}
@@ -149,7 +151,7 @@ export const NursingSection: React.FC<NursingSectionProps> = ({
           <div>
             <label
               className={`mb-1 block text-xs font-black ${
-                darkModeActive ? 'text-slate-100' : 'text-slate-900'
+                darkModeActive ? 'text-white' : 'text-[#3b0814]'
               }`}
             >
               {isAr ? 'النبض' : 'Heart Rate'}
@@ -165,7 +167,7 @@ export const NursingSection: React.FC<NursingSectionProps> = ({
           <div>
             <label
               className={`mb-1 block text-xs font-black ${
-                darkModeActive ? 'text-slate-100' : 'text-slate-900'
+                darkModeActive ? 'text-white' : 'text-[#3b0814]'
               }`}
             >
               {isAr ? 'الحرارة' : 'Temperature'}
@@ -181,7 +183,7 @@ export const NursingSection: React.FC<NursingSectionProps> = ({
           <div>
             <label
               className={`mb-1 block text-xs font-black ${
-                darkModeActive ? 'text-slate-100' : 'text-slate-900'
+                darkModeActive ? 'text-white' : 'text-[#3b0814]'
               }`}
             >
               {isAr ? 'الأكسجة' : 'SpO2'}
@@ -199,7 +201,7 @@ export const NursingSection: React.FC<NursingSectionProps> = ({
         <div>
           <label
             className={`mb-1 block text-xs font-black ${
-              darkModeActive ? 'text-slate-100' : 'text-slate-900'
+              darkModeActive ? 'text-white' : 'text-[#3b0814]'
             }`}
           >
             {isAr ? 'ملاحظات التمريض' : 'Nursing Notes'}

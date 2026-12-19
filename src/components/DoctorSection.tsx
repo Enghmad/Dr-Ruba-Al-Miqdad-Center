@@ -108,7 +108,7 @@ export interface DoctorSectionProps {
 }
 
 const primaryBtnStyle: React.CSSProperties = {
-  background: 'linear-gradient(90deg, #ea580c 0%, #f97316 55%, #fb923c 100%)',
+  background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 55%, #a8324c 100%)',
   color: '#ffffff',
 };
 
@@ -129,15 +129,15 @@ const SummaryBox: React.FC<{
   const boxClasses =
     tone === 'expense'
       ? isDark
-        ? 'border-rose-500/35 bg-rose-950/35 text-rose-200'
+        ? 'border-rose-500/45 bg-rose-950/65 text-rose-200'
         : 'border-rose-300 bg-rose-50/90 text-rose-950'
       : tone === 'net'
       ? isDark
-        ? 'border-orange-400/45 bg-orange-500/15 text-orange-200'
-        : 'border-orange-300 bg-orange-100/80 text-orange-950'
+        ? 'border-[#d89aa8]/45 bg-[#a8324c]/20 text-[#f9dce2]'
+        : 'border-[#d89aa8] bg-[#f9dce2]/80 text-[#3b0814]'
       : isDark
-      ? 'border-slate-700 bg-slate-900/85 text-slate-100'
-      : 'border-orange-200 bg-white text-slate-950';
+      ? 'border-[#262626] bg-[#121212] text-white'
+      : 'border-[#e3a7b5] bg-white text-[#3b0814]';
 
   const valueClasses =
     tone === 'expense'
@@ -145,8 +145,8 @@ const SummaryBox: React.FC<{
         ? 'text-rose-300'
         : 'text-rose-800'
       : isDark
-      ? 'text-orange-300'
-      : 'text-orange-700';
+      ? 'text-[#e3a7b5]'
+      : 'text-[#7f1d32]';
 
   return (
     <div className={`rounded-xl border p-3.5 transition ${boxClasses}`}>
@@ -227,17 +227,19 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
   const darkModeActive =
     typeof isDark === 'boolean'
       ? isDark
-      : cardClasses.includes('bg-slate-900') ||
+      : cardClasses.includes('bg-[#121212]') ||
+        cardClasses.includes('bg-slate-900') ||
         cardClasses.includes('dark') ||
+        subCardClasses.includes('bg-[#171717]') ||
         subCardClasses.includes('bg-slate-800');
 
   const bannerStyle: React.CSSProperties = darkModeActive
     ? {
-        background: 'linear-gradient(90deg, #172036 0%, #241812 55%, #3a1d0f 100%)',
-        color: '#f8fafc',
+        background: 'linear-gradient(90deg, #121212 0%, #240b12 55%, #3b0814 100%)',
+        color: '#ffffff',
       }
     : {
-        background: 'linear-gradient(90deg, #ea580c 0%, #f97316 52%, #fb923c 100%)',
+        background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 52%, #a8324c 100%)',
         color: '#ffffff',
       };
 
@@ -246,14 +248,14 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
       <div
         style={bannerStyle}
         className={`flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-6 ${
-          darkModeActive ? 'border-orange-400/30' : 'border-orange-300/60'
+          darkModeActive ? 'border-[#262626]' : 'border-[#d89aa8]/70'
         }`}
       >
         <div className="flex items-center gap-3">
           <span
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
               darkModeActive
-                ? 'border-orange-400/35 bg-orange-500/15 text-orange-300'
+                ? 'border-[#d89aa8]/40 bg-[#a8324c]/20 text-[#f9dce2]'
                 : 'border-white/35 bg-white/15 text-white'
             }`}
           >
@@ -267,7 +269,7 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
             </h2>
             <p
               className={`mt-0.5 text-[11px] font-semibold ${
-                darkModeActive ? 'text-slate-300' : 'text-orange-50'
+                darkModeActive ? 'text-[#f9dce2]' : 'text-[#fdf2f4]'
               }`}
             >
               {isAr
@@ -281,7 +283,7 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
           <div
             className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs ${
               darkModeActive
-                ? 'border-slate-700 bg-slate-950/80 text-slate-100'
+                ? 'border-[#262626] bg-black/80 text-white'
                 : 'border-white/40 bg-white/15 text-white'
             }`}
           >
@@ -298,8 +300,8 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
             onClick={onDownloadDoctorMonthlyReport}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-black transition hover:brightness-105 ${
               darkModeActive
-                ? 'border border-orange-400/40 bg-slate-900 text-orange-200 hover:bg-slate-800'
-                : 'bg-white text-orange-900 shadow-2xs hover:bg-orange-50'
+                ? 'border border-[#d89aa8]/45 bg-[#121212] text-[#f9dce2] hover:bg-[#240b12]'
+                : 'bg-white text-[#4a0e1c] shadow-2xs hover:bg-[#fdf2f4]'
             }`}
           >
             <Download className="h-3.5 w-3.5" />
@@ -315,7 +317,7 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
           <div className={`mb-5 p-4 ${subCardClasses}`}>
             <div
               className={`clinic-patients-heading mb-2.5 text-xs font-black ${
-                darkModeActive ? 'text-white' : 'text-slate-950'
+                darkModeActive ? 'text-white' : 'text-[#3b0814]'
               }`}
             >
               {isAr
@@ -336,10 +338,10 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
                     style={isSelected ? primaryBtnStyle : undefined}
                     className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-black transition ${
                       isSelected
-                        ? 'border-orange-500 text-white shadow-xs'
+                        ? 'border-[#7f1d32] text-white shadow-xs'
                         : darkModeActive
-                        ? 'border-slate-700 bg-slate-900/80 text-slate-100 hover:border-orange-400/50 hover:bg-slate-800'
-                        : 'border-orange-200 bg-white text-slate-900 hover:border-orange-400 hover:bg-orange-50'
+                        ? 'border-[#262626] bg-[#121212] text-white hover:border-[#d89aa8]/50 hover:bg-[#240b12]'
+                        : 'border-[#e3a7b5] bg-white text-[#3b0814] hover:border-[#7f1d32] hover:bg-[#fdf2f4]'
                     }`}
                   >
                     <Route
@@ -347,8 +349,8 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
                         isSelected
                           ? 'text-white'
                           : darkModeActive
-                          ? 'text-orange-300'
-                          : 'text-orange-600'
+                          ? 'text-[#e3a7b5]'
+                          : 'text-[#7f1d32]'
                       }`}
                     />
                     <span>{pt.fullName}</span>
@@ -357,8 +359,8 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
                         isSelected
                           ? 'bg-white/20 text-white'
                           : darkModeActive
-                          ? 'bg-slate-800 text-orange-200'
-                          : 'bg-orange-100 text-orange-900'
+                          ? 'bg-[#a8324c]/20 text-[#f9dce2]'
+                          : 'bg-[#fdf2f4] text-[#5c1222]'
                       }`}
                     >
                       {stageLabels[pt.journeyStage][language]}
@@ -450,7 +452,7 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span
                   className={`text-xs font-black ${
-                    darkModeActive ? 'text-orange-300' : 'text-orange-700'
+                    darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                   }`}
                 >
                   {isAr
@@ -494,13 +496,13 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
                       key={item.id}
                       className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-[11px] ${
                         darkModeActive
-                          ? 'border-slate-700 bg-slate-900/80 text-slate-100'
-                          : 'border-orange-200 bg-white text-slate-900'
+                          ? 'border-[#262626] bg-[#121212] text-white'
+                          : 'border-[#e3a7b5] bg-white text-[#3b0814]'
                       }`}
                     >
                       <div>
                         <strong
-                          className={darkModeActive ? 'text-orange-300' : 'text-orange-700'}
+                          className={darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'}
                         >
                           {item.customTitle}:
                         </strong>{' '}
@@ -508,14 +510,14 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
                         <span className="mx-1.5 opacity-50">•</span>
                         <span
                           className={`font-semibold ${
-                            darkModeActive ? 'text-slate-300' : 'text-slate-700'
+                            darkModeActive ? 'text-neutral-200' : 'text-[#4a0e1c]'
                           }`}
                         >
                           {item.patientName}
                         </span>
                       </div>
                       <span
-                        className={darkModeActive ? 'text-slate-400' : 'text-slate-500'}
+                        className={darkModeActive ? 'text-neutral-400' : 'text-neutral-500'}
                       >
                         {item.date}
                       </span>
@@ -546,8 +548,8 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
                     onClick={() => onSelectPatientReport(selectedPatient.id)}
                     className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-black transition ${
                       darkModeActive
-                        ? 'border-orange-400/40 bg-orange-500/15 text-orange-200 hover:bg-orange-500/25'
-                        : 'border-orange-300 bg-orange-50 text-orange-900 hover:bg-orange-100'
+                        ? 'border-[#d89aa8]/45 bg-[#a8324c]/20 text-[#f9dce2] hover:bg-[#a8324c]/30'
+                        : 'border-[#d89aa8] bg-[#fdf2f4] text-[#5c1222] hover:bg-[#f9dce2]'
                     }`}
                   >
                     <Route className="h-3.5 w-3.5" />
@@ -559,11 +561,11 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
                   </button>
                   <span
                     className={`font-bold ${
-                      darkModeActive ? 'text-slate-300' : 'text-slate-700'
+                      darkModeActive ? 'text-neutral-200' : 'text-[#4a0e1c]'
                     }`}
                   >
                     {isAr ? 'عدد الجلسات:' : 'Sessions:'}{' '}
-                    <strong className={darkModeActive ? 'text-white' : 'text-slate-950'}>
+                    <strong className={darkModeActive ? 'text-white' : 'text-[#3b0814]'}>
                       {getSessionsCount(selectedPatient)}
                     </strong>
                   </span>
@@ -574,7 +576,7 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
         ) : (
           <p
             className={`text-xs font-bold ${
-              darkModeActive ? 'text-slate-300' : 'text-slate-700'
+              darkModeActive ? 'text-neutral-200' : 'text-[#4a0e1c]'
             }`}
           >
             {isAr
@@ -588,7 +590,7 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
             <div className="flex items-center gap-2">
               <Wallet
                 className={`h-4 w-4 ${
-                  darkModeActive ? 'text-orange-300' : 'text-orange-600'
+                  darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                 }`}
               />
               <h3 className="text-sm font-black">
@@ -600,8 +602,8 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
             <span
               className={`rounded-lg border px-2.5 py-0.5 text-[11px] font-black ${
                 darkModeActive
-                  ? 'border-orange-400/35 bg-orange-500/15 text-orange-200'
-                  : 'border-orange-300 bg-orange-100 text-orange-900'
+                  ? 'border-[#d89aa8]/40 bg-[#a8324c]/20 text-[#f9dce2]'
+                  : 'border-[#d89aa8] bg-[#fdf2f4] text-[#5c1222]'
               }`}
             >
               {isAr
@@ -715,8 +717,8 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
                     key={entry.id || idx}
                     className={`rounded-xl border px-3.5 py-2.5 ${
                       darkModeActive
-                        ? 'border-slate-700 bg-slate-900/80 text-slate-100'
-                        : 'border-orange-200 bg-white text-slate-900'
+                        ? 'border-[#262626] bg-[#121212] text-white'
+                        : 'border-[#e3a7b5] bg-white text-[#3b0814]'
                     }`}
                   >
                     {isEditingThis && entry.id ? (
@@ -755,8 +757,8 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
                             onClick={onCancelEditingFinancial}
                             className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-black transition ${
                               darkModeActive
-                                ? 'border-slate-700 text-slate-200 hover:bg-slate-800'
-                                : 'border-orange-200 text-slate-800 hover:bg-orange-50'
+                                ? 'border-[#262626] text-neutral-200 hover:bg-[#240b12]'
+                                : 'border-[#d89aa8] text-[#4a0e1c] hover:bg-[#fdf2f4]'
                             }`}
                           >
                             {isAr ? 'إلغاء' : 'Cancel'}
@@ -770,7 +772,7 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
                           {entry.date && (
                             <span
                               className={`mx-2 text-[11px] font-semibold ${
-                                darkModeActive ? 'text-slate-400' : 'text-slate-500'
+                                darkModeActive ? 'text-neutral-400' : 'text-neutral-500'
                               }`}
                             >
                               {entry.date}
@@ -785,8 +787,8 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
                                   ? 'text-rose-300'
                                   : 'text-rose-700'
                                 : darkModeActive
-                                ? 'text-orange-300'
-                                : 'text-orange-700'
+                                ? 'text-[#e3a7b5]'
+                                : 'text-[#7f1d32]'
                             }`}
                           >
                             {isExpense ? '-' : '+'}
@@ -798,8 +800,8 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
                               onClick={() => onStartEditingFinancial(entry)}
                               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-black transition ${
                                 darkModeActive
-                                  ? 'border-slate-700 text-orange-200 hover:bg-slate-800'
-                                  : 'border-orange-200 text-orange-900 hover:bg-orange-50'
+                                  ? 'border-[#d89aa8]/45 text-[#f9dce2] hover:bg-[#240b12]'
+                                  : 'border-[#d89aa8] text-[#4a0e1c] hover:bg-[#fdf2f4]'
                               }`}
                             >
                               <Edit3 className="h-3 w-3" />
@@ -816,8 +818,8 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
               <div
                 className={`rounded-xl border border-dashed p-4 text-center font-bold ${
                   darkModeActive
-                    ? 'border-slate-700 text-slate-400'
-                    : 'border-orange-200 text-slate-600'
+                    ? 'border-[#262626] text-neutral-400'
+                    : 'border-[#d89aa8] text-[#5c1222]'
                 }`}
               >
                 {isAr

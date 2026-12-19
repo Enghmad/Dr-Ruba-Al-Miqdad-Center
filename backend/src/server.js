@@ -2,56 +2,49 @@ import express from 'express';
 import cors from 'cors';
 import { db, initDatabase } from './db.js';
 
-initDatabase();
-
-function ensureUsersColumns() {
+async function ensureUsersColumns() {
   try {
-    const cols = db.prepare('PRAGMA table_info(users)').all();
-    const names = new Set(cols.map((c) => c.name));
-    if (!names.has('account_category')) {
-      db.exec(
+    if (!(await db.hasColumn('users', 'account_category'))) {
+      await db.exec(
         "ALTER TABLE users ADD COLUMN account_category TEXT NOT NULL DEFAULT 'PATIENT_ACCOUNT'"
       );
     }
-    if (!names.has('specialty_id')) {
-      db.exec('ALTER TABLE users ADD COLUMN specialty_id TEXT');
+    if (!(await db.hasColumn('users', 'specialty_id'))) {
+      await db.exec('ALTER TABLE users ADD COLUMN specialty_id TEXT');
     }
-    if (!names.has('doctor_id')) {
-      db.exec('ALTER TABLE users ADD COLUMN doctor_id TEXT');
+    if (!(await db.hasColumn('users', 'doctor_id'))) {
+      await db.exec('ALTER TABLE users ADD COLUMN doctor_id TEXT');
     }
-    if (!names.has('staff_id')) {
-      db.exec('ALTER TABLE users ADD COLUMN staff_id TEXT');
+    if (!(await db.hasColumn('users', 'staff_id'))) {
+      await db.exec('ALTER TABLE users ADD COLUMN staff_id TEXT');
     }
-    if (!names.has('patient_id')) {
-      db.exec('ALTER TABLE users ADD COLUMN patient_id TEXT');
+    if (!(await db.hasColumn('users', 'patient_id'))) {
+      await db.exec('ALTER TABLE users ADD COLUMN patient_id TEXT');
     }
-    if (!names.has('created_at')) {
-      db.exec('ALTER TABLE users ADD COLUMN created_at TEXT');
-      db.exec("UPDATE users SET created_at = datetime('now') WHERE created_at IS NULL");
+    if (!(await db.hasColumn('users', 'created_at'))) {
+      await db.exec('ALTER TABLE users ADD COLUMN created_at TEXT');
+      await db.exec("UPDATE users SET created_at = datetime('now') WHERE created_at IS NULL");
     }
   } catch (err) {
     console.error('Error ensuring users columns:', err);
   }
 }
 
-function ensurePatientsColumns() {
+async function ensurePatientsColumns() {
   try {
-    const cols = db.prepare('PRAGMA table_info(patients)').all();
-    if (!cols || cols.length === 0) return;
-    const names = new Set(cols.map((c) => c.name));
-    if (!names.has('vitals_json')) {
-      db.exec('ALTER TABLE patients ADD COLUMN vitals_json TEXT');
+    if (!(await db.hasColumn('patients', 'vitals_json'))) {
+      await db.exec('ALTER TABLE patients ADD COLUMN vitals_json TEXT');
     }
-    if (!names.has('registered_by_username')) {
-      db.exec('ALTER TABLE patients ADD COLUMN registered_by_username TEXT');
+    if (!(await db.hasColumn('patients', 'registered_by_username'))) {
+      await db.exec('ALTER TABLE patients ADD COLUMN registered_by_username TEXT');
     }
   } catch (err) {
     console.error('Error ensuring patients columns:', err);
   }
 }
 
-function initExtraSchema() {
-  db.exec(`
+async function initExtraSchema() {
+  await db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       username TEXT NOT NULL UNIQUE,
@@ -136,16 +129,14 @@ function initExtraSchema() {
       name TEXT PRIMARY KEY,
       data_json TEXT NOT NULL,
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+    )
   `);
 
-  ensureUsersColumns();
-  ensurePatientsColumns();
+  await ensureUsersColumns();
+  await ensurePatientsColumns();
 }
 
-initExtraSchema();
-
-function recordAuditLog({
+async function recordAuditLog({
   actorUsername = 'system',
   actorRole = 'SYSTEM',
   action,
@@ -155,18 +146,20 @@ function recordAuditLog({
 }) {
   try {
     const logId = `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    db.prepare(`
-      INSERT INTO audit_logs (id, actor_username, actor_role, action, entity_type, entity_id, details)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      logId,
-      String(actorUsername || 'system'),
-      String(actorRole || 'SYSTEM'),
-      String(action),
-      String(entityType),
-      entityId ? String(entityId) : null,
-      String(details || '')
-    );
+    await db
+      .prepare(`
+        INSERT INTO audit_logs (id, actor_username, actor_role, action, entity_type, entity_id, details)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `)
+      .run(
+        logId,
+        String(actorUsername || 'system'),
+        String(actorRole || 'SYSTEM'),
+        String(action),
+        String(entityType),
+        entityId ? String(entityId) : null,
+        String(details || '')
+      );
   } catch (err) {
     console.error('Audit log error:', err);
   }
@@ -181,9 +174,9 @@ function parseJsonSafe(raw, fallback = undefined) {
   }
 }
 
-function getPatientsWithVisits() {
-  const rows = db.prepare('SELECT * FROM patients ORDER BY rowid DESC').all();
-  const visitRows = db.prepare('SELECT * FROM visits ORDER BY rowid ASC').all();
+async function getPatientsWithVisits() {
+  const rows = await db.prepare('SELECT * FROM patients ORDER BY rowid DESC').all();
+  const visitRows = await db.prepare('SELECT * FROM visits ORDER BY rowid ASC').all();
 
   const visitsByPatient = new Map();
   for (const v of visitRows) {
@@ -217,7 +210,7 @@ function getPatientsWithVisits() {
   }));
 }
 
-function syncPatientVisitsToTable(patientId, fallbackSpecialtyId, fallbackDoctorName, visits) {
+async function syncPatientVisitsToTable(patientId, fallbackSpecialtyId, fallbackDoctorName, visits) {
   if (!Array.isArray(visits)) return;
   const insertVisit = db.prepare(`
     INSERT OR REPLACE INTO visits (
@@ -227,7 +220,7 @@ function syncPatientVisitsToTable(patientId, fallbackSpecialtyId, fallbackDoctor
 
   for (const v of visits) {
     if (!v || !v.diagnosis) continue;
-    insertVisit.run(
+    await insertVisit.run(
       String(v.id || `v-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`),
       patientId,
       String(v.specialtyId || fallbackSpecialtyId || 'dentistry'),
@@ -240,6 +233,9 @@ function syncPatientVisitsToTable(patientId, fallbackSpecialtyId, fallbackDoctor
   }
 }
 
+await initDatabase();
+await initExtraSchema();
+
 const app = express();
 const PORT = process.env.PORT || 4000;
 
@@ -247,13 +243,18 @@ app.use(cors());
 app.use(express.json());
 
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true, service: 'medical-center-backend', port: PORT });
+  res.json({
+    ok: true,
+    service: 'medical-center-backend',
+    database: db.isPostgres ? 'neon-postgres' : 'sqlite',
+    port: PORT,
+  });
 });
 
-app.get('/api/audit-logs', (req, res) => {
+app.get('/api/audit-logs', async (req, res) => {
   try {
     const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
-    const logs = db
+    const logs = await db
       .prepare('SELECT * FROM audit_logs ORDER BY rowid DESC LIMIT ?')
       .all(limit);
     return res.json({ ok: true, logs });
@@ -263,24 +264,24 @@ app.get('/api/audit-logs', (req, res) => {
   }
 });
 
-app.get('/api/auth/admin-status', (req, res) => {
+app.get('/api/auth/admin-status', async (req, res) => {
   try {
-    const row = db
+    const row = await db
       .prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'ADMIN'")
       .get();
-    return res.json({ ok: true, hasAdmin: (row?.count || 0) > 0 });
+    return res.json({ ok: true, hasAdmin: Number(row?.count || 0) > 0 });
   } catch (err) {
     console.error('Error in GET /api/auth/admin-status:', err);
     return res.status(500).json({ ok: false, error: err?.message || 'Admin status error' });
   }
 });
 
-app.post('/api/auth/register-admin', (req, res) => {
+app.post('/api/auth/register-admin', async (req, res) => {
   try {
-    const adminRow = db
+    const adminRow = await db
       .prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'ADMIN'")
       .get();
-    if ((adminRow?.count || 0) > 0) {
+    if (Number(adminRow?.count || 0) > 0) {
       return res.status(409).json({
         ok: false,
         message: 'يوجد حساب مدير عام مسجّل بالفعل لهذا المركز',
@@ -297,7 +298,7 @@ app.post('/api/auth/register-admin', (req, res) => {
       return res.status(400).json({ ok: false, message: 'اسم المستخدم وكلمة المرور مطلوبان' });
     }
 
-    const existing = db
+    const existing = await db
       .prepare('SELECT id FROM users WHERE LOWER(TRIM(username)) = ?')
       .get(cleanUser);
     if (existing) {
@@ -305,14 +306,16 @@ app.post('/api/auth/register-admin', (req, res) => {
     }
 
     const id = `u-admin-${Date.now()}`;
-    db.prepare(`
-      INSERT INTO users (
-        id, username, password, role, account_category,
-        full_name_ar, full_name_en, specialty_id, doctor_id, staff_id, patient_id
-      ) VALUES (?, ?, ?, 'ADMIN', 'ADMIN_ACCOUNT', ?, ?, NULL, NULL, NULL, NULL)
-    `).run(id, cleanUser, cleanPass, cleanAr, cleanEn);
+    await db
+      .prepare(`
+        INSERT INTO users (
+          id, username, password, role, account_category,
+          full_name_ar, full_name_en, specialty_id, doctor_id, staff_id, patient_id
+        ) VALUES (?, ?, ?, 'ADMIN', 'ADMIN_ACCOUNT', ?, ?, NULL, NULL, NULL, NULL)
+      `)
+      .run(id, cleanUser, cleanPass, cleanAr, cleanEn);
 
-    recordAuditLog({
+    await recordAuditLog({
       actorUsername: cleanUser,
       actorRole: 'ADMIN',
       action: 'REGISTER_INITIAL_ADMIN',
@@ -336,17 +339,17 @@ app.post('/api/auth/register-admin', (req, res) => {
   }
 });
 
-app.get('/api/bootstrap', (req, res) => {
+app.get('/api/bootstrap', async (req, res) => {
   try {
-    const specialties = db.prepare('SELECT * FROM specialties').all();
-    const doctors = db.prepare('SELECT * FROM doctors ORDER BY rowid DESC').all();
-    const receptionists = db
+    const specialties = await db.prepare('SELECT * FROM specialties').all();
+    const doctors = await db.prepare('SELECT * FROM doctors ORDER BY rowid DESC').all();
+    const receptionists = await db
       .prepare('SELECT * FROM reception_staff ORDER BY rowid DESC')
       .all();
-    const nurses = db.prepare('SELECT * FROM nursing_staff ORDER BY rowid DESC').all();
-    const patients = getPatientsWithVisits();
-    const financials = db.prepare('SELECT * FROM financial_records ORDER BY rowid DESC').all();
-    const users = db
+    const nurses = await db.prepare('SELECT * FROM nursing_staff ORDER BY rowid DESC').all();
+    const patients = await getPatientsWithVisits();
+    const financials = await db.prepare('SELECT * FROM financial_records ORDER BY rowid DESC').all();
+    const users = await db
       .prepare(
         `SELECT id, username, role, account_category, full_name_ar, full_name_en,
                 specialty_id, doctor_id, staff_id, patient_id, created_at
@@ -370,9 +373,9 @@ app.get('/api/bootstrap', (req, res) => {
   }
 });
 
-app.get('/api/doctors', (req, res) => {
+app.get('/api/doctors', async (req, res) => {
   try {
-    const rows = db.prepare('SELECT * FROM doctors ORDER BY rowid DESC').all();
+    const rows = await db.prepare('SELECT * FROM doctors ORDER BY rowid DESC').all();
     return res.json({ ok: true, doctors: rows });
   } catch (err) {
     console.error('Error in GET /api/doctors:', err);
@@ -380,10 +383,10 @@ app.get('/api/doctors', (req, res) => {
   }
 });
 
-app.patch('/api/doctors/:id', (req, res) => {
+app.patch('/api/doctors/:id', async (req, res) => {
   try {
     const docId = String(req.params.id || '').trim();
-    const existing = db.prepare('SELECT * FROM doctors WHERE id = ?').get(docId);
+    const existing = await db.prepare('SELECT * FROM doctors WHERE id = ?').get(docId);
     if (!existing) {
       return res.status(404).json({ ok: false, error: 'الطبيب غير موجود' });
     }
@@ -395,13 +398,15 @@ app.patch('/api/doctors/:id', (req, res) => {
       body.schedule_en ?? body.schedule?.en ?? body.schedule ?? existing.schedule_en;
     const nextStatus = body.status ? String(body.status) : existing.status;
 
-    db.prepare(`
-      UPDATE doctors
-      SET schedule_ar = ?, schedule_en = ?, status = ?
-      WHERE id = ?
-    `).run(String(nextScheduleAr), String(nextScheduleEn), nextStatus, docId);
+    await db
+      .prepare(`
+        UPDATE doctors
+        SET schedule_ar = ?, schedule_en = ?, status = ?
+        WHERE id = ?
+      `)
+      .run(String(nextScheduleAr), String(nextScheduleEn), nextStatus, docId);
 
-    recordAuditLog({
+    await recordAuditLog({
       actorUsername: String(req.headers['x-actor-username'] || 'admin'),
       actorRole: String(req.headers['x-user-role'] || 'ADMIN'),
       action: 'UPDATE_DOCTOR_SCHEDULE',
@@ -410,7 +415,7 @@ app.patch('/api/doctors/:id', (req, res) => {
       details: `تحديث جدول دوام الطبيب (${existing.name_ar}): ${nextScheduleAr}`,
     });
 
-    const updated = db.prepare('SELECT * FROM doctors WHERE id = ?').get(docId);
+    const updated = await db.prepare('SELECT * FROM doctors WHERE id = ?').get(docId);
     return res.json({ ok: true, doctor: updated });
   } catch (err) {
     console.error('Error in PATCH /api/doctors/:id:', err);
@@ -418,16 +423,16 @@ app.patch('/api/doctors/:id', (req, res) => {
   }
 });
 
-app.get('/api/patients', (req, res) => {
+app.get('/api/patients', async (req, res) => {
   try {
-    return res.json({ ok: true, patients: getPatientsWithVisits() });
+    return res.json({ ok: true, patients: await getPatientsWithVisits() });
   } catch (err) {
     console.error('Error in GET /api/patients:', err);
     return res.status(500).json({ ok: false, error: err?.message || 'Get patients error' });
   }
 });
 
-app.post('/api/patients', (req, res) => {
+app.post('/api/patients', async (req, res) => {
   try {
     const body = req.body || {};
     const fullName = String(body.fullName ?? body.full_name ?? '').trim();
@@ -451,31 +456,33 @@ app.post('/api/patients', (req, res) => {
     );
     const vitalsJson = body.vitals ? JSON.stringify(body.vitals) : null;
 
-    db.prepare(`
-      INSERT OR REPLACE INTO patients (
-        id, full_name, age, phone, specialty_id, assigned_doctor_id,
-        registered_by_username, symptoms, priority, journey_stage, vitals_json, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      id,
-      fullName,
-      age,
-      phone,
-      specialtyId,
-      assignedDoctorId,
-      registeredByUsername,
-      symptoms,
-      priority,
-      journeyStage,
-      vitalsJson,
-      createdAt
-    );
+    await db
+      .prepare(`
+        INSERT OR REPLACE INTO patients (
+          id, full_name, age, phone, specialty_id, assigned_doctor_id,
+          registered_by_username, symptoms, priority, journey_stage, vitals_json, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `)
+      .run(
+        id,
+        fullName,
+        age,
+        phone,
+        specialtyId,
+        assignedDoctorId,
+        registeredByUsername,
+        symptoms,
+        priority,
+        journeyStage,
+        vitalsJson,
+        createdAt
+      );
 
     if (Array.isArray(body.visits) && body.visits.length > 0) {
-      syncPatientVisitsToTable(id, specialtyId, body.doctorName, body.visits);
+      await syncPatientVisitsToTable(id, specialtyId, body.doctorName, body.visits);
     }
 
-    recordAuditLog({
+    await recordAuditLog({
       actorUsername: registeredByUsername || 'reception_or_guest',
       actorRole: 'CLINICAL',
       action: 'SAVE_PATIENT',
@@ -484,7 +491,8 @@ app.post('/api/patients', (req, res) => {
       details: `تسجيل/تحديث ملف المريض: ${fullName} (${priority})`,
     });
 
-    const saved = getPatientsWithVisits().find((p) => p.id === id) || null;
+    const allPatients = await getPatientsWithVisits();
+    const saved = allPatients.find((p) => p.id === id) || null;
     return res.status(201).json({ ok: true, patient: saved });
   } catch (err) {
     console.error('Error in POST /api/patients:', err);
@@ -492,14 +500,14 @@ app.post('/api/patients', (req, res) => {
   }
 });
 
-app.patch('/api/patients/:id', (req, res) => {
+app.patch('/api/patients/:id', async (req, res) => {
   try {
     const patientId = String(req.params.id || '').trim();
     if (!patientId) {
       return res.status(400).json({ ok: false, error: 'معرف المريض مطلوب' });
     }
 
-    const existing = db.prepare('SELECT * FROM patients WHERE id = ?').get(patientId);
+    const existing = await db.prepare('SELECT * FROM patients WHERE id = ?').get(patientId);
     if (!existing) {
       return res.status(404).json({ ok: false, error: 'المريض غير موجود في قاعدة البيانات' });
     }
@@ -530,36 +538,38 @@ app.patch('/api/patients/:id', (req, res) => {
     const nextVitalsJson =
       body.vitals !== undefined ? JSON.stringify(body.vitals) : existing.vitals_json;
 
-    db.prepare(`
-      UPDATE patients SET
-        full_name = ?,
-        age = ?,
-        phone = ?,
-        specialty_id = ?,
-        assigned_doctor_id = ?,
-        symptoms = ?,
-        priority = ?,
-        journey_stage = ?,
-        vitals_json = ?
-      WHERE id = ?
-    `).run(
-      nextFullName,
-      nextAge,
-      nextPhone,
-      nextSpecialtyId,
-      nextAssignedDoctorId,
-      nextSymptoms,
-      nextPriority,
-      nextJourneyStage,
-      nextVitalsJson,
-      patientId
-    );
+    await db
+      .prepare(`
+        UPDATE patients SET
+          full_name = ?,
+          age = ?,
+          phone = ?,
+          specialty_id = ?,
+          assigned_doctor_id = ?,
+          symptoms = ?,
+          priority = ?,
+          journey_stage = ?,
+          vitals_json = ?
+        WHERE id = ?
+      `)
+      .run(
+        nextFullName,
+        nextAge,
+        nextPhone,
+        nextSpecialtyId,
+        nextAssignedDoctorId,
+        nextSymptoms,
+        nextPriority,
+        nextJourneyStage,
+        nextVitalsJson,
+        patientId
+      );
 
     if (Array.isArray(body.visits) && body.visits.length > 0) {
-      syncPatientVisitsToTable(patientId, nextSpecialtyId, body.doctorName, body.visits);
+      await syncPatientVisitsToTable(patientId, nextSpecialtyId, body.doctorName, body.visits);
     }
 
-    recordAuditLog({
+    await recordAuditLog({
       actorUsername: String(req.headers['x-actor-username'] || 'staff'),
       actorRole: String(req.headers['x-user-role'] || 'CLINICAL'),
       action: 'UPDATE_PATIENT',
@@ -568,7 +578,8 @@ app.patch('/api/patients/:id', (req, res) => {
       details: `تحديث حالة المريض (${nextFullName}) إلى المرحلة: ${nextJourneyStage}`,
     });
 
-    const updated = getPatientsWithVisits().find((p) => p.id === patientId) || null;
+    const allPatients = await getPatientsWithVisits();
+    const updated = allPatients.find((p) => p.id === patientId) || null;
     return res.json({ ok: true, patient: updated });
   } catch (err) {
     console.error('Error in PATCH /api/patients/:id:', err);
@@ -576,15 +587,15 @@ app.patch('/api/patients/:id', (req, res) => {
   }
 });
 
-app.delete('/api/patients/:id', (req, res) => {
+app.delete('/api/patients/:id', async (req, res) => {
   try {
     const patientId = String(req.params.id || '').trim();
     if (!patientId) {
       return res.status(400).json({ ok: false, error: 'معرف المريض مطلوب' });
     }
 
-    db.prepare('DELETE FROM patients WHERE id = ?').run(patientId);
-    recordAuditLog({
+    await db.prepare('DELETE FROM patients WHERE id = ?').run(patientId);
+    await recordAuditLog({
       actorUsername: String(req.headers['x-actor-username'] || 'admin'),
       actorRole: String(req.headers['x-user-role'] || 'ADMIN'),
       action: 'DELETE_PATIENT',
@@ -599,14 +610,14 @@ app.delete('/api/patients/:id', (req, res) => {
   }
 });
 
-app.get('/api/financials', (req, res) => {
+app.get('/api/financials', async (req, res) => {
   try {
     const doctorId = req.query.doctorId ? String(req.query.doctorId) : null;
     const rows = doctorId
-      ? db
+      ? await db
           .prepare('SELECT * FROM financial_records WHERE doctor_id = ? ORDER BY rowid DESC')
           .all(doctorId)
-      : db.prepare('SELECT * FROM financial_records ORDER BY rowid DESC').all();
+      : await db.prepare('SELECT * FROM financial_records ORDER BY rowid DESC').all();
     return res.json({ ok: true, financials: rows });
   } catch (err) {
     console.error('Error in GET /api/financials:', err);
@@ -614,7 +625,7 @@ app.get('/api/financials', (req, res) => {
   }
 });
 
-app.post('/api/financials', (req, res) => {
+app.post('/api/financials', async (req, res) => {
   try {
     const {
       id,
@@ -636,23 +647,25 @@ app.post('/api/financials', (req, res) => {
     const recordDate = date || new Date().toISOString().slice(0, 10);
     const specLabel = specialtyName || 'عام';
 
-    db.prepare(
-      `INSERT INTO financial_records (
-        id, date, patient_name, specialty_name, type, amount, status, doctor_id, doctor_name
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      recordId,
-      recordDate,
-      String(patientName).trim(),
-      String(specLabel).trim(),
-      String(type),
-      Number(amount),
-      String(status),
-      doctorId || null,
-      doctorName || null
-    );
+    await db
+      .prepare(
+        `INSERT INTO financial_records (
+          id, date, patient_name, specialty_name, type, amount, status, doctor_id, doctor_name
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        recordId,
+        recordDate,
+        String(patientName).trim(),
+        String(specLabel).trim(),
+        String(type),
+        Number(amount),
+        String(status),
+        doctorId || null,
+        doctorName || null
+      );
 
-    recordAuditLog({
+    await recordAuditLog({
       actorUsername: String(req.headers['x-actor-username'] || 'admin_or_reception'),
       actorRole: String(req.headers['x-user-role'] || 'FINANCE'),
       action: 'CREATE_FINANCIAL_RECORD',
@@ -681,7 +694,7 @@ app.post('/api/financials', (req, res) => {
   }
 });
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
   try {
     const { username, password, expectedRole } = req.body || {};
     const cleanUser = String(username || '').trim().toLowerCase();
@@ -695,7 +708,7 @@ app.post('/api/auth/login', (req, res) => {
       });
     }
 
-    const user = db
+    const user = await db
       .prepare('SELECT * FROM users WHERE LOWER(TRIM(username)) = ? AND password = ?')
       .get(cleanUser, cleanPass);
 
@@ -713,7 +726,7 @@ app.post('/api/auth/login', (req, res) => {
       });
     }
 
-    recordAuditLog({
+    await recordAuditLog({
       actorUsername: user.username,
       actorRole: user.role,
       action: 'LOGIN',
@@ -745,9 +758,9 @@ app.post('/api/auth/login', (req, res) => {
   }
 });
 
-app.get('/api/users', (req, res) => {
+app.get('/api/users', async (req, res) => {
   try {
-    const rows = db
+    const rows = await db
       .prepare(
         `SELECT id, username, role, account_category, full_name_ar, full_name_en,
                 specialty_id, doctor_id, staff_id, patient_id, created_at
@@ -761,7 +774,7 @@ app.get('/api/users', (req, res) => {
   }
 });
 
-app.post('/api/users', (req, res) => {
+app.post('/api/users', async (req, res) => {
   try {
     const {
       username,
@@ -789,7 +802,7 @@ app.post('/api/users', (req, res) => {
       });
     }
 
-    const existing = db
+    const existing = await db
       .prepare('SELECT id FROM users WHERE LOWER(TRIM(username)) = ?')
       .get(cleanUsername);
 
@@ -808,49 +821,55 @@ app.post('/api/users', (req, res) => {
 
     if (role === 'DOCTOR') {
       resolvedDoctorId = resolvedDoctorId || `doc-${Date.now()}`;
-      db.prepare(`
-        INSERT OR REPLACE INTO doctors (
-          id, username, name_ar, name_en, specialty_id, title_ar, title_en,
-          schedule_ar, schedule_en, phone, status
-        ) VALUES (?, ?, ?, ?, ?, 'طبيب اختصاصي', 'Specialist', ?, ?, ?, 'AVAILABLE')
-      `).run(
-        resolvedDoctorId,
-        cleanUsername,
-        fullNameAr,
-        fullNameEn,
-        resolvedSpecialtyId,
-        String(schedule || 'يومياً (9 ص - 5 م)'),
-        String(schedule || 'Daily (9 AM - 5 PM)'),
-        cleanPhone
-      );
+      await db
+        .prepare(`
+          INSERT OR REPLACE INTO doctors (
+            id, username, name_ar, name_en, specialty_id, title_ar, title_en,
+            schedule_ar, schedule_en, phone, status
+          ) VALUES (?, ?, ?, ?, ?, 'طبيب اختصاصي', 'Specialist', ?, ?, ?, 'AVAILABLE')
+        `)
+        .run(
+          resolvedDoctorId,
+          cleanUsername,
+          fullNameAr,
+          fullNameEn,
+          resolvedSpecialtyId,
+          String(schedule || 'يومياً (9 ص - 5 م)'),
+          String(schedule || 'Daily (9 AM - 5 PM)'),
+          cleanPhone
+        );
     } else if (role === 'RECEPTIONIST') {
       resolvedStaffId = resolvedStaffId || `rec-${Date.now()}`;
-      db.prepare(`
-        INSERT OR REPLACE INTO reception_staff (
-          id, username, name_ar, name_en, phone, shift
-        ) VALUES (?, ?, ?, ?, ?, ?)
-      `).run(
-        resolvedStaffId,
-        cleanUsername,
-        fullNameAr,
-        fullNameEn,
-        cleanPhone,
-        String(shift || 'MORNING')
-      );
+      await db
+        .prepare(`
+          INSERT OR REPLACE INTO reception_staff (
+            id, username, name_ar, name_en, phone, shift
+          ) VALUES (?, ?, ?, ?, ?, ?)
+        `)
+        .run(
+          resolvedStaffId,
+          cleanUsername,
+          fullNameAr,
+          fullNameEn,
+          cleanPhone,
+          String(shift || 'MORNING')
+        );
     } else if (role === 'NURSE') {
       resolvedStaffId = resolvedStaffId || `nur-${Date.now()}`;
-      db.prepare(`
-        INSERT OR REPLACE INTO nursing_staff (
-          id, username, name_ar, name_en, phone, shift
-        ) VALUES (?, ?, ?, ?, ?, ?)
-      `).run(
-        resolvedStaffId,
-        cleanUsername,
-        fullNameAr,
-        fullNameEn,
-        cleanPhone,
-        String(shift || 'MORNING')
-      );
+      await db
+        .prepare(`
+          INSERT OR REPLACE INTO nursing_staff (
+            id, username, name_ar, name_en, phone, shift
+          ) VALUES (?, ?, ?, ?, ?, ?)
+        `)
+        .run(
+          resolvedStaffId,
+          cleanUsername,
+          fullNameAr,
+          fullNameEn,
+          cleanPhone,
+          String(shift || 'MORNING')
+        );
     }
 
     const categoryMap = {
@@ -862,26 +881,28 @@ app.post('/api/users', (req, res) => {
     };
     const accountCategory = categoryMap[role] || 'STAFF_ACCOUNT';
 
-    db.prepare(
-      `INSERT INTO users (
-        id, username, password, role, account_category,
-        full_name_ar, full_name_en, specialty_id, doctor_id, staff_id, patient_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      id,
-      cleanUsername,
-      cleanPassword,
-      role,
-      accountCategory,
-      fullNameAr,
-      fullNameEn,
-      resolvedSpecialtyId,
-      resolvedDoctorId,
-      resolvedStaffId,
-      patientId
-    );
+    await db
+      .prepare(
+        `INSERT INTO users (
+          id, username, password, role, account_category,
+          full_name_ar, full_name_en, specialty_id, doctor_id, staff_id, patient_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        id,
+        cleanUsername,
+        cleanPassword,
+        role,
+        accountCategory,
+        fullNameAr,
+        fullNameEn,
+        resolvedSpecialtyId,
+        resolvedDoctorId,
+        resolvedStaffId,
+        patientId
+      );
 
-    recordAuditLog({
+    await recordAuditLog({
       actorUsername: String(req.headers['x-actor-username'] || 'admin'),
       actorRole: 'ADMIN',
       action: 'CREATE_USER',
@@ -957,13 +978,13 @@ const reservedApiPrefixes = new Set([
   'payments',
 ]);
 
-app.get('/api/:collection', (req, res) => {
+app.get('/api/:collection', async (req, res) => {
   try {
     const col = String(req.params.collection || '').trim();
     if (!col || reservedApiPrefixes.has(col)) {
       return res.status(404).json({ ok: false, error: 'Not found' });
     }
-    const row = db.prepare('SELECT data_json FROM app_collections WHERE name = ?').get(col);
+    const row = await db.prepare('SELECT data_json FROM app_collections WHERE name = ?').get(col);
     if (!row) {
       return res.json({ ok: true, data: null });
     }
@@ -978,20 +999,22 @@ app.get('/api/:collection', (req, res) => {
   }
 });
 
-app.post('/api/:collection', (req, res) => {
+app.post('/api/:collection', async (req, res) => {
   try {
     const col = String(req.params.collection || '').trim();
     if (!col || reservedApiPrefixes.has(col)) {
       return res.status(404).json({ ok: false, error: 'Not found' });
     }
     const payload = req.body && 'data' in req.body ? req.body.data : req.body;
-    db.prepare(`
-      INSERT INTO app_collections (name, data_json, updated_at)
-      VALUES (?, ?, datetime('now'))
-      ON CONFLICT(name) DO UPDATE SET
-        data_json = excluded.data_json,
-        updated_at = datetime('now')
-    `).run(col, JSON.stringify(payload ?? null));
+    await db
+      .prepare(`
+        INSERT INTO app_collections (name, data_json, updated_at)
+        VALUES (?, ?, datetime('now'))
+        ON CONFLICT(name) DO UPDATE SET
+          data_json = excluded.data_json,
+          updated_at = datetime('now')
+      `)
+      .run(col, JSON.stringify(payload ?? null));
 
     return res.json({ ok: true });
   } catch (err) {

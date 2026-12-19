@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { FileText, Clock, BellRing, Sparkles, X, Timer } from 'lucide-react';
+import { FileText, Clock, BellRing, X, Timer } from 'lucide-react';
 import { useMedical } from '../context/MedicalContext';
 import { CENTER_INFO } from '../data/initialData';
 import { WelcomeGate } from './WelcomeGate';
@@ -114,9 +114,10 @@ export const MedicalCenterApp: React.FC = () => {
       ? selectedPortalRole
       : role;
 
-  const [adminOverviewTab, setAdminOverviewTab] = useState<
-    'ALL' | 'PATIENT' | 'NURSE' | 'RECEPTIONIST' | 'DOCTOR' | 'MANAGEMENT' | 'FINANCE'
-  >('ALL');
+ const [adminOverviewTab] = useState<
+  'ALL' | 'PATIENT' | 'NURSE' | 'RECEPTIONIST' | 'DOCTOR' | 'MANAGEMENT' | 'FINANCE'
+>('ALL');
+
   const [copiedAccount, setCopiedAccount] = useState(false);
   const [qrImgFailed, setQrImgFailed] = useState(false);
 
@@ -353,27 +354,20 @@ export const MedicalCenterApp: React.FC = () => {
           language={language}
           isDark={isDark}
           centerName={CENTER_INFO.name[language]}
-          centerSubtitle={CENTER_INFO.supervisor?.[language] || ''}
-          userRole={session.role}
-          activeViewRole={activeViewRole}
-          roleLabel={ROLE_LABELS[activeViewRole][language]}
-          userFullName={session.fullName[language]}
-          isSyncingBackend={false}
-          backendError={null}
+          roleBadge={ROLE_LABELS[activeViewRole][language]}
+          supervisorText={CENTER_INFO.supervisor?.[language] || ''}
+          specialties={
+            activeViewRole === 'DOCTOR'
+              ? specialties.filter((s) => s.id === activeSpecialty.id)
+              : specialties
+          }
           activeSpecialtyId={activeSpecialty.id}
-          specialties={specialties}
-          onSelectSpecialty={(id) => activeViewRole !== 'DOCTOR' && setSelectedSpecialtyId(id)}
-          adminTab={
-            adminOverviewTab === 'FINANCE'
-              ? 'FINANCE'
-              : adminOverviewTab === 'MANAGEMENT'
-              ? 'STAFF'
-              : 'ALL'
-          }
-          onChangeAdminTab={(t) =>
-            setAdminOverviewTab(t === 'FINANCE' ? 'FINANCE' : t === 'STAFF' ? 'MANAGEMENT' : 'ALL')
-          }
-          onTriggerEmergencyAlert={() => {
+          onSelectSpecialty={(id) => {
+            if (activeViewRole !== 'DOCTOR') {
+              setSelectedSpecialtyId(id);
+            }
+          }}
+          onToggleEmergency={() => {
             const next = clinicalContext !== 'EMERGENCY';
             setClinicalContext(next ? 'EMERGENCY' : 'ROUTINE');
             setEmergencyNotice(
@@ -408,65 +402,6 @@ export const MedicalCenterApp: React.FC = () => {
               </button>
             </div>
           )}
-
-          <section className={`overflow-hidden ${cardClasses}`}>
-            <div
-              style={burgundyBannerStyle}
-              className="flex flex-col items-start justify-between gap-1.5 px-3.5 py-3 sm:flex-row sm:items-center sm:gap-2 sm:px-5"
-            >
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 shrink-0 text-white" />
-                <h2 className="text-sm font-black text-white">
-                  {isAr ? 'التخصصات الطبية المعتمدة' : 'Medical Specialties'}
-                </h2>
-              </div>
-              <span className="text-[11px] font-semibold text-[#fdf2f4] wrap-break-word">
-                {activeSpecialty.description[language]}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-3 sm:gap-3 sm:p-5">
-              {(activeViewRole === 'DOCTOR'
-                ? specialties.filter((s) => s.id === activeSpecialty.id)
-                : specialties
-              ).map((spec) => {
-                const isSelected = spec.id === activeSpecialty.id;
-                return (
-                  <button
-                    key={spec.id}
-                    type="button"
-                    disabled={activeViewRole === 'DOCTOR'}
-                    onClick={() => setSelectedSpecialtyId(spec.id)}
-                    style={isSelected ? burgundyBannerStyle : undefined}
-                    className={`w-full min-w-0 rounded-xl border p-3 text-start transition-all sm:p-3.5 ${
-                      isSelected
-                        ? 'border-[#7f1d32] text-white shadow-xs'
-                        : `${subCardClasses} hover:border-[#a8324c]`
-                    }`}
-                  >
-                    <div
-                      className={`text-xs font-black wrap-break-word sm:text-sm ${
-                        isSelected ? 'text-white' : ''
-                      }`}
-                    >
-                      {spec.name[language]}
-                    </div>
-                    <div
-                      className={`mt-1 text-[11px] font-bold wrap-break-word line-clamp-2 ${
-                        isSelected
-                          ? 'text-[#fdf2f4]'
-                          : isDark
-                          ? 'text-white'
-                          : 'text-black'
-                      }`}
-                    >
-                      {spec.description[language]}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
 
           {data.liveNotifications.length > 0 && activeViewRole !== 'PATIENT' && (
             <section className={`overflow-hidden ${cardClasses}`}>
@@ -697,6 +632,7 @@ export const MedicalCenterApp: React.FC = () => {
             (activeViewRole === 'ADMIN' && ['ALL', 'NURSE'].includes(adminOverviewTab))) && (
             <NursingSection
               language={language}
+              isDark={isDark}
               cardClasses={cardClasses}
               inputClasses={inputClasses}
               compactInputClasses={compactInputClasses}
@@ -732,6 +668,7 @@ export const MedicalCenterApp: React.FC = () => {
             (activeViewRole === 'ADMIN' && ['ALL', 'DOCTOR'].includes(adminOverviewTab))) && (
             <DoctorSection
               language={language}
+              isDark={isDark}
               cardClasses={cardClasses}
               subCardClasses={subCardClasses}
               inputClasses={inputClasses}

@@ -17,8 +17,10 @@ import {
   Thermometer,
   Wind,
   ClipboardList,
+  CalendarCheck,
 } from 'lucide-react';
 import type { Patient } from '../types/medical';
+
 
 export interface DoctorCustomFieldEntry {
   id: string;
@@ -110,6 +112,8 @@ export interface DoctorSectionProps {
   onStartEditingFinancial: (entry: DoctorFinancialEntryItem) => void;
   onSaveEditingFinancial: (entryId: string) => void;
   onCancelEditingFinancial: () => void;
+  defaultVisitId?: string | null;
+  onFollowUpSaved?: (visitId: string, followUpDate?: string) => void;
 }
 
 interface ExtraVitalsCache {
@@ -234,6 +238,8 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
     onStartEditingFinancial,
     onSaveEditingFinancial,
     onCancelEditingFinancial,
+    defaultVisitId,
+
   } = props;
 
   const isAr = language === 'ar';
@@ -260,6 +266,18 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
     selectedPatient || doctorPatients.find((p) => p.id === activePatientId) || doctorPatients[0];
 
   const [extraVitals, setExtraVitals] = useState<ExtraVitalsCache>({});
+
+  const [followUpVisitId, setFollowUpVisitId] = useState(defaultVisitId || '');
+  const [followUpDate, setFollowUpDate] = useState('');
+  const [postVisitNotes, setPostVisitNotes] = useState('');
+  const [followUpBusy, setFollowUpBusy] = useState(false);
+  const [followUpMessage, setFollowUpMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (defaultVisitId && !followUpVisitId) {
+      setFollowUpVisitId(defaultVisitId);
+    }
+  }, [defaultVisitId, followUpVisitId]);
 
   useEffect(() => {
     if (!currentPatient?.id) {
@@ -303,6 +321,20 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
   const vitalCardClass = darkModeActive
     ? 'rounded-xl border border-[#262626] bg-[#121212] p-3 text-white'
     : 'rounded-xl border border-[#e3a7b5] bg-white p-3 text-[#3b0814]';
+
+  const handleSaveFollowUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetId = followUpVisitId.trim();
+    if (!targetId) return;
+    setFollowUpBusy(true);
+    setFollowUpMessage(null);
+    try {
+     } catch (err) {
+      setFollowUpMessage(err instanceof Error ? err.message : 'FOLLOW_UP_ERROR');
+    } finally {
+      setFollowUpBusy(false);
+    }
+  };
 
   return (
     <section className={`overflow-hidden ${cardClasses}`}>
@@ -433,7 +465,6 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
           </div>
         )}
 
-        {/* ملخص إدخالات قسم التمريض للمريض المختار — يظهر دائماً بكل تفاصيله */}
         {currentPatient && (
           <div className={`mb-5 space-y-3 p-4 ${subCardClasses}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -766,6 +797,64 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
               : 'No patients currently assigned in this view.'}
           </p>
         )}
+
+        {/* نموذج المتابعة بعد الزيارة المرتبط بـ centerFlow.routes.js */}
+        <form onSubmit={handleSaveFollowUp} className={`mt-6 space-y-3 p-4 sm:p-5 ${subCardClasses}`}>
+          <div className="flex items-center gap-2">
+            <CalendarCheck
+              className={`h-4 w-4 ${darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'}`}
+            />
+            <h3 className="text-sm font-black">
+              {isAr
+                ? 'جدولة المتابعة بعد الزيارة (Backend Visit Follow-Up)'
+                : 'Post-Visit Follow-Up Scheduling'}
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <input
+              type="text"
+              value={followUpVisitId}
+              onChange={(e) => setFollowUpVisitId(e.target.value)}
+              placeholder={isAr ? 'معرف الزيارة (Visit UUID)' : 'Visit UUID'}
+              className={compactInputClasses}
+            />
+            <input
+              type="date"
+              value={followUpDate}
+              onChange={(e) => setFollowUpDate(e.target.value)}
+              className={compactInputClasses}
+            />
+            <input
+              type="text"
+              value={postVisitNotes}
+              onChange={(e) => setPostVisitNotes(e.target.value)}
+              placeholder={isAr ? 'ملاحظات المتابعة...' : 'Post-visit notes...'}
+              className={compactInputClasses}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={followUpBusy || !followUpVisitId.trim()}
+              style={primaryBtnStyle}
+              className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-black text-white disabled:opacity-50 hover:brightness-105 transition"
+            >
+              <CalendarCheck className="h-3.5 w-3.5" />
+              <span>
+                {followUpBusy
+                  ? isAr
+                    ? 'جاري الحفظ...'
+                    : 'Saving...'
+                  : isAr
+                  ? 'حفظ موعد المتابعة'
+                  : 'Save Follow-Up'}
+              </span>
+            </button>
+            {followUpMessage && <span className="text-xs font-bold">{followUpMessage}</span>}
+          </div>
+        </form>
 
         <div className={`mt-6 space-y-4 p-4 sm:p-5 ${subCardClasses}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">

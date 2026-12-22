@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { FileText, Clock, BellRing, X, Timer } from 'lucide-react';
+import type { UserRole, Patient } from '../types/medical';
 import { useMedical } from '../context/MedicalContext';
+import { useMedicalCenterData, parseDoctorSlots } from '../hooks/useMedicalCenterData';
 import { CENTER_INFO } from '../data/initialData';
 import { WelcomeGate } from './WelcomeGate';
 import { AppHeader } from './AppHeader';
@@ -14,27 +16,48 @@ import { PatientJourneyModal } from './PatientJourneyModal';
 import { ProfileDetailsModal } from './ProfileDetailsModal';
 import { printPatientJourneyReport, downloadMonthlyReportPdf } from '../utils/medicalReports';
 import {
-  useMedicalCenterData,
-  parseDoctorSlots,
-  resolveNotifTime,
-} from '../hooks/useMedicalCenterData';
-import type { Patient, UserRole } from '../types/medical';
-import type { PersonProfileCard, OptionalContextAction } from '../types/medicalCenterUi';
-import {
-  SHAMCASH_ACCOUNT_ID,
-  SHAMCASH_QR_IMAGE,
-  DEPOSIT_AMOUNT_SYP,
-  ROLE_LABELS,
-  STAFF_ACCOUNT_ROLES,
-  STAGE_LABELS,
   JOURNEY_STEPS_ORDER,
+  ROLE_LABELS,
+  STAGE_LABELS,
+  STAFF_ACCOUNT_ROLES,
+  SHAMCASH_QR_IMAGE,
+  SHAMCASH_ACCOUNT_ID,
+  DEPOSIT_AMOUNT_SYP,
 } from '../constants/medicalCenterConstants';
 
 const NOTIFICATION_TTL_MS = 60 * 1000;
 const THEME_STORAGE_KEY = 'mc_theme_mode';
 
+interface OptionalContextAction {
+  (...args: unknown[]): unknown;
+}
+
+type ManagedDoctor = ReturnType<typeof useMedicalCenterData>['activeDoctors'][number];
+type ManagementPersonItem = Parameters<
+  React.ComponentProps<typeof ManagementSection>['onSelectProfileCard']
+>[0];
+type ExpirableNotif = ReturnType<typeof useMedicalCenterData>['liveNotifications'][number];
+
+const resolveNotifTime = (notif: ExpirableNotif, fallbackNowMs: number): number => {
+  const raw =
+    (notif as { time?: number | string; createdAt?: number | string; timestamp?: number | string })
+      .time ??
+    (notif as { createdAt?: number | string }).createdAt ??
+    (notif as { timestamp?: number | string }).timestamp;
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+  if (typeof raw === 'string') {
+    const parsed = Date.parse(raw);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return fallbackNowMs;
+};
+
+const VALID_ROLES: UserRole[] = ['ADMIN', 'DOCTOR', 'RECEPTIONIST', 'NURSE', 'PATIENT'];
+
 export const MedicalCenterApp: React.FC = () => {
   const ctx = useMedical();
+  const ctxActions = ctx as unknown as Record<string, OptionalContextAction | undefined>;
+
   const {
     language,
     toggleLanguage,
@@ -53,6 +76,7 @@ export const MedicalCenterApp: React.FC = () => {
     staff,
     patients,
     financials,
+   
     addDoctor,
     addStaff,
     updatePatientStage,
@@ -63,9 +87,12 @@ export const MedicalCenterApp: React.FC = () => {
     deletePatientRecord,
   } = ctx;
 
+ 
+
   const isAr = language === 'ar';
   const isEmergency = clinicalContext === 'EMERGENCY';
   const [emergencyNotice, setEmergencyNotice] = useState<string | null>(null);
+  const [selectedProfileCard, setSelectedProfileCard] = useState<ManagementPersonItem | null>(null);
 
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
@@ -96,30 +123,30 @@ export const MedicalCenterApp: React.FC = () => {
 
   const toggleTheme = () => setIsDark((prev) => !prev);
 
-  const selectedPortalRole = (() => {
+  const selectedPortalRole: UserRole | null = (() => {
     try {
       const saved = sessionStorage.getItem('selected_portal_role') as UserRole | null;
-      return saved && ['ADMIN', 'DOCTOR', 'RECEPTIONIST', 'NURSE', 'PATIENT'].includes(saved)
-        ? saved
-        : null;
+      return saved && VALID_ROLES.includes(saved) ? saved : null;
     } catch {
       return null;
     }
   })();
 
   const activeViewRole: UserRole =
-    role === 'ADMIN'
-      ? 'ADMIN'
-      : selectedPortalRole && selectedPortalRole !== 'ADMIN'
-      ? selectedPortalRole
-      : role;
+    role && VALID_ROLES.includes(role as UserRole)
+      ? (role as UserRole)
+      : selectedPortalRole || (session?.role as UserRole) || 'PATIENT';
 
- const [adminOverviewTab] = useState<
-  'ALL' | 'PATIENT' | 'NURSE' | 'RECEPTIONIST' | 'DOCTOR' | 'MANAGEMENT' | 'FINANCE'
->('ALL');
+  const [adminOverviewTab] = useState<
+    'ALL' | 'PATIENT' | 'NURSE' | 'RECEPTIONIST' | 'DOCTOR' | 'MANAGEMENT' | 'FINANCE'
+  >('ALL');
 
   const [copiedAccount, setCopiedAccount] = useState(false);
   const [qrImgFailed, setQrImgFailed] = useState(false);
+
+  useEffect(() => {
+    setQrImgFailed(false);
+  }, [SHAMCASH_QR_IMAGE]);
 
   const [nursePatientId, setNursePatientId] = useState(patients[0]?.id || 'p1');
   const [bloodPressure, setBloodPressure] = useState('');
@@ -173,7 +200,6 @@ export const MedicalCenterApp: React.FC = () => {
   const [accSpecialtyId, setAccSpecialtyId] = useState(specialties[0]?.id || 'dentistry');
   const [editingScheduleKey, setEditingScheduleKey] = useState<string | null>(null);
   const [draftScheduleValue, setDraftScheduleValue] = useState('');
-  const [selectedProfileCard, setSelectedProfileCard] = useState<PersonProfileCard | null>(null);
 
   const [finDoctorId, setFinDoctorId] = useState(doctors[0]?.id || '');
   const [finPatient, setFinPatient] = useState('');
@@ -238,7 +264,8 @@ export const MedicalCenterApp: React.FC = () => {
     addFinancialRecord,
   });
 
-  const specialtyDoctors = data.activeDoctors.filter((d) => d.specialtyId === activeSpecialty.id);
+  const activeDoctorsList: ManagedDoctor[] = data.activeDoctors || [];
+  const specialtyDoctors = activeDoctorsList.filter((d) => d.specialtyId === activeSpecialty.id);
   const selectedBookingDoctor =
     specialtyDoctors.find((d) => d.id === data.preferredDoctorId) || specialtyDoctors[0];
 
@@ -260,7 +287,7 @@ export const MedicalCenterApp: React.FC = () => {
   ]);
 
   if (!session) {
-    return <WelcomeGate />;
+    return <WelcomeGate isDark={isDark} onToggleTheme={toggleTheme} />;
   }
 
   const currencyLabel = (curr: 'SYP' | 'USD') => (curr === 'SYP' ? (isAr ? 'ل.س' : 'SYP') : '$');
@@ -329,12 +356,14 @@ export const MedicalCenterApp: React.FC = () => {
       issuerName: session.fullName.ar,
       issuerRole: activeViewRole,
       activeSpecialtyId: activeSpecialty.id,
-      activeDoctors: data.activeDoctors,
+      activeDoctors: activeDoctorsList,
       patients,
       allFinancialEntries: data.allFinancialEntries,
       isShamCashOrSypRecord: data.isShamCashOrSypRecord,
       currencyLabel,
     });
+
+  const notifications: ExpirableNotif[] = data.liveNotifications || [];
 
   return (
     <div
@@ -403,7 +432,7 @@ export const MedicalCenterApp: React.FC = () => {
             </div>
           )}
 
-          {data.liveNotifications.length > 0 && activeViewRole !== 'PATIENT' && (
+          {notifications.length > 0 && activeViewRole !== 'PATIENT' && (
             <section className={`overflow-hidden ${cardClasses}`}>
               <div
                 style={burgundyBannerStyle}
@@ -425,7 +454,7 @@ export const MedicalCenterApp: React.FC = () => {
                 </button>
               </div>
               <div className="space-y-2 p-3 sm:p-4">
-                {data.liveNotifications.map((n) => {
+                {notifications.map((n) => {
                   const rem = Math.max(
                     0,
                     Math.ceil(
@@ -566,7 +595,7 @@ export const MedicalCenterApp: React.FC = () => {
                   : pt
               )}
               specialties={specialties}
-              doctors={data.activeDoctors.map((doc) => ({
+              doctors={activeDoctorsList.map((doc) => ({
                 id: doc.id,
                 name: doc.name,
                 specialtyId: doc.specialtyId,
@@ -812,6 +841,7 @@ export const MedicalCenterApp: React.FC = () => {
           {activeViewRole === 'ADMIN' && ['ALL', 'MANAGEMENT'].includes(adminOverviewTab) && (
             <ManagementSection
               language={language}
+              isDark={isDark}
               centerName={CENTER_INFO.name[language]}
               cardClasses={cardClasses}
               subCardClasses={subCardClasses}
@@ -819,7 +849,9 @@ export const MedicalCenterApp: React.FC = () => {
               roleLabels={ROLE_LABELS}
               staffAccountRoles={STAFF_ACCOUNT_ROLES}
               specialties={specialties}
-              activeDoctors={data.activeDoctors}
+              activeDoctors={activeDoctorsList}
+           
+              
               reportMonth={reportMonth}
               onChangeReportMonth={setReportMonth}
               adminReportDoctorId={adminReportDoctorId}
@@ -828,7 +860,7 @@ export const MedicalCenterApp: React.FC = () => {
                 if (adminReportDoctorId === 'ALL') {
                   return triggerMonthlyPdf({ includeAllDoctors: true });
                 }
-                const d = data.activeDoctors.find((x) => x.id === adminReportDoctorId);
+                const d = activeDoctorsList.find((x) => x.id === adminReportDoctorId);
                 if (d) {
                   triggerMonthlyPdf({
                     doctorId: d.id,
@@ -936,10 +968,9 @@ export const MedicalCenterApp: React.FC = () => {
                 };
                 data.setDeletedKeys(next);
                 void data.syncCollection('deleted_staff_keys', next);
-                const ctxMap = ctx as unknown as Record<string, OptionalContextAction | undefined>;
-                if (person.doctorId) ctxMap.deleteDoctor?.(person.doctorId);
-                if (person.staffId) ctxMap.deleteStaff?.(person.staffId);
-                if (person.accountId) ctxMap.deleteAccount?.(person.accountId);
+                if (person.doctorId) ctxActions.deleteDoctor?.(person.doctorId);
+                if (person.staffId) ctxActions.deleteStaff?.(person.staffId);
+                if (person.accountId) ctxActions.deleteAccount?.(person.accountId);
               }}
             />
           )}
@@ -965,7 +996,7 @@ export const MedicalCenterApp: React.FC = () => {
               totalSypConfirmed={data.allFinancialEntries
                 .filter((f) => f.type !== 'OPERATIONAL_EXPENSE' && data.isShamCashOrSypRecord(f))
                 .reduce((a, b) => a + Number(b.amount || 0), 0)}
-              byDoctor={data.activeDoctors.map((doc) => ({
+              byDoctor={activeDoctorsList.map((doc) => ({
                 doctorId: doc.id,
                 doctorName: doc.name[language],
                 ...data.getDoctorFinancialSummary(doc.id, doc.name[language]),
@@ -978,7 +1009,7 @@ export const MedicalCenterApp: React.FC = () => {
                     : Number(e.amount || 0)),
                 0
               )}
-              activeDoctors={data.activeDoctors}
+              activeDoctors={activeDoctorsList}
               finDoctorId={finDoctorId}
               onChangeFinDoctorId={setFinDoctorId}
               finPatient={finPatient}
@@ -1060,7 +1091,7 @@ export const MedicalCenterApp: React.FC = () => {
                           schedule: data.getDoctorSchedule(doc),
                           doctorId: doc.id,
                           isDoctor: true,
-                        })
+                        } as ManagementPersonItem)
                       }
                       style={burgundyBtnStyle}
                       className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-black hover:brightness-105 transition sm:w-auto sm:justify-start sm:py-1.5"

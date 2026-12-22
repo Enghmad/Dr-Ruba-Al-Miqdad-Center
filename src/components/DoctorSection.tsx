@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Stethoscope,
   Calendar,
@@ -18,9 +18,12 @@ import {
   Wind,
   ClipboardList,
   CalendarCheck,
+  Search,
+  Printer,
+  X,
+  Receipt,
 } from 'lucide-react';
 import type { Patient } from '../types/medical';
-
 
 export interface DoctorCustomFieldEntry {
   id: string;
@@ -63,6 +66,9 @@ export interface DoctorSectionProps {
   onChangeReportMonth: (val: string) => void;
   onDownloadDoctorMonthlyReport: () => void;
   doctorPatients: Patient[];
+  currentDoctorId?: string;
+  currentDoctorSpecialtyId?: string;
+  doctorPatientIds?: string[];
   activePatientId: string;
   onChangeActivePatientId: (id: string) => void;
   stageLabels: Record<Patient['journeyStage'], { ar: string; en: string }>;
@@ -129,6 +135,22 @@ const primaryBtnStyle: React.CSSProperties = {
   color: '#ffffff',
 };
 
+const normalizeArabicName = (value: string) =>
+  String(value || '')
+    .toLowerCase()
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[\u064B-\u065F]/g, '')
+    .trim();
+
+const escapeHtml = (value: string) =>
+  String(value || '')
+    .replace(/&/g, '&')
+    .replace(/</g, '<')
+    .replace(/>/g, '>')
+    .replace(/"/g, '"');
+
 const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div>
     <label className="mb-1 block text-xs font-black">{label}</label>
@@ -191,6 +213,9 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
     onChangeReportMonth,
     onDownloadDoctorMonthlyReport,
     doctorPatients,
+    currentDoctorId,
+    currentDoctorSpecialtyId,
+    doctorPatientIds,
     activePatientId,
     onChangeActivePatientId,
     stageLabels,
@@ -239,7 +264,6 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
     onSaveEditingFinancial,
     onCancelEditingFinancial,
     defaultVisitId,
-
   } = props;
 
   const isAr = language === 'ar';
@@ -262,8 +286,60 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
         color: '#ffffff',
       };
 
+  const scopedDoctorPatients = useMemo(() => {
+    if (Array.isArray(doctorPatientIds) && doctorPatientIds.length > 0) {
+      const idSet = new Set(doctorPatientIds);
+      return doctorPatients.filter((pt) => idSet.has(pt.id));
+    }
+
+    const normalizedDocName = normalizeArabicName(doctorDisplayName || '');
+    const hasAnyDoctorLink = doctorPatients.some((pt) => {
+      const p = pt as unknown as Record<string, unknown>;
+      return Boolean(
+        p.doctorId ||
+          p.assignedDoctorId ||
+          p.primaryDoctorId ||
+          p.doctorName ||
+          p.assignedDoctorName
+      );
+    });
+
+    if (!hasAnyDoctorLink || (!currentDoctorId && !normalizedDocName)) {
+      return doctorPatients;
+    }
+
+    return doctorPatients.filter((pt) => {
+      const p = pt as unknown as Record<string, unknown>;
+      const linkedId = String(p.doctorId || p.assignedDoctorId || p.primaryDoctorId || '');
+      const linkedName = normalizeArabicName(
+        String(p.doctorName || p.assignedDoctorName || '')
+      );
+
+      const matchById = Boolean(currentDoctorId && linkedId && linkedId === currentDoctorId);
+      const matchByName = Boolean(
+        normalizedDocName && linkedName && linkedName.includes(normalizedDocName)
+      );
+      const matchBySpecialty = Boolean(
+        !linkedId &&
+          !linkedName &&
+          currentDoctorSpecialtyId &&
+          pt.specialtyId === currentDoctorSpecialtyId
+      );
+
+      return matchById || matchByName || matchBySpecialty;
+    });
+  }, [
+    doctorPatients,
+    doctorPatientIds,
+    currentDoctorId,
+    currentDoctorSpecialtyId,
+    doctorDisplayName,
+  ]);
+
   const currentPatient =
-    selectedPatient || doctorPatients.find((p) => p.id === activePatientId) || doctorPatients[0];
+    selectedPatient ||
+    scopedDoctorPatients.find((p) => p.id === activePatientId) ||
+    scopedDoctorPatients[0];
 
   const [extraVitals, setExtraVitals] = useState<ExtraVitalsCache>({});
 
@@ -272,6 +348,161 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
   const [postVisitNotes, setPostVisitNotes] = useState('');
   const [followUpBusy, setFollowUpBusy] = useState(false);
   const [followUpMessage, setFollowUpMessage] = useState<string | null>(null);
+
+  const [ledgerLookupQuery, setLedgerLookupQuery] = useState('');
+  const [selectedLedgerPatientKey, setSelectedLedgerPatientKey] = useState<string | null>(null);
+
+  const ledgerPatientGroups = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        key: string;
+        displayName: string;
+        entries: DoctorFinancialEntryItem[];
+        totalSypIn: number;
+        totalUsdIn: number;
+        totalExpense: number;
+        firstDate?: string;
+        lastDate?: string;
+      }
+    >();
+
+    doctorPortalSummary.entries.forEach((entry) => {
+      const rawName = (entry.patientName || '').trim();
+      const baseName = rawName.split('—')[0].trim() || rawName;
+      const key = normalizeArabicName(baseName || rawName) || 'unknown';
+      const isSyp = isShamCashOrSypRecord(entry);
+      const isExpense = entry.type === 'OPERATIONAL_EXPENSE';
+
+      const current = map.get(key) || {
+        key,
+        displayName: baseName || rawName || (isAr ? 'مريض غير مسمى' : 'Unnamed Patient'),
+        entries: [],
+        totalSypIn: 0,
+        totalUsdIn: 0,
+        totalExpense: 0,
+        firstDate: entry.date,
+        lastDate: entry.date,
+      };
+
+      current.entries.push(entry);
+      if (isExpense) {
+        current.totalExpense += Number(entry.amount) || 0;
+      } else if (isSyp) {
+        current.totalSypIn += Number(entry.amount) || 0;
+      } else {
+        current.totalUsdIn += Number(entry.amount) || 0;
+      }
+
+      if (entry.date) {
+        if (!current.firstDate || entry.date < current.firstDate) current.firstDate = entry.date;
+        if (!current.lastDate || entry.date > current.lastDate) current.lastDate = entry.date;
+      }
+
+      map.set(key, current);
+    });
+
+    return Array.from(map.values()).sort((a, b) => b.entries.length - a.entries.length);
+  }, [doctorPortalSummary.entries, isShamCashOrSypRecord, isAr]);
+
+  const matchingLedgerPatients = useMemo(() => {
+    const q = normalizeArabicName(ledgerLookupQuery);
+    if (!q) return ledgerPatientGroups.slice(0, 8);
+    return ledgerPatientGroups.filter(
+      (g) =>
+        normalizeArabicName(g.displayName).includes(q) ||
+        g.entries.some((e) => normalizeArabicName(e.patientName || '').includes(q))
+    );
+  }, [ledgerPatientGroups, ledgerLookupQuery]);
+
+  useEffect(() => {
+    if (!ledgerLookupQuery.trim()) return;
+    if (matchingLedgerPatients.length === 1) {
+      setSelectedLedgerPatientKey(matchingLedgerPatients[0].key);
+    }
+  }, [ledgerLookupQuery, matchingLedgerPatients]);
+
+  const activeLedgerPatientGroup = useMemo(() => {
+    if (!selectedLedgerPatientKey) return null;
+    return ledgerPatientGroups.find((g) => g.key === selectedLedgerPatientKey) || null;
+  }, [ledgerPatientGroups, selectedLedgerPatientKey]);
+
+  const handlePrintDoctorPatientStatement = () => {
+    if (!activeLedgerPatientGroup) return;
+    const win = window.open('', '_blank', 'width=720,height=560');
+    if (!win) return;
+
+    const rowsHtml = activeLedgerPatientGroup.entries
+      .map((rec) => {
+        const isSyp = isShamCashOrSypRecord(rec);
+        const isExpense = rec.type === 'OPERATIONAL_EXPENSE';
+        return `
+          <tr>
+            <td>${escapeHtml(rec.date || '-')}</td>
+            <td>${escapeHtml(rec.patientName || '-')}</td>
+            <td>${escapeHtml(rec.specialtyName || '-')}</td>
+            <td style="font-weight:bold;color:${isExpense ? '#b91c1c' : '#7f1d32'}">
+              ${isExpense ? '-' : '+'}${escapeHtml(String(rec.amount))} ${escapeHtml(
+          currencyLabel(isSyp ? 'SYP' : 'USD')
+        )}
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    win.document.write(`
+      <html dir="${isAr ? 'rtl' : 'ltr'}" lang="${language}">
+        <head>
+          <meta charset="utf-8" />
+          <title>${isAr ? 'كشف مدفوعات مراجع (الطبيب)' : 'Doctor Patient Statement'}</title>
+          <style>
+            body{font-family:Tahoma,Arial,sans-serif;padding:24px;background:#fdf2f4;color:#2a0810}
+            .box{max-width:680px;margin:0 auto;background:#fff;border:2px solid #7f1d32;border-radius:14px;padding:20px}
+            h2{margin:0 0 6px;color:#4a0e1c}
+            .summary{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0;font-size:13px}
+            .pill{background:#fdf2f4;border:1px solid #e3a7b5;border-radius:10px;padding:8px 12px;font-weight:bold}
+            table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
+            th,td{border:1px solid #e5c6ce;padding:8px;text-align:start}
+            th{background:#7f1d32;color:#fff}
+          </style>
+        </head>
+        <body>
+          <div class="box">
+            <h2>${isAr ? 'كشف مدفوعات المراجع (من الحجز حتى الشفاء)' : 'Patient Payment Statement'}</h2>
+            <div><strong>${isAr ? 'الطبيب:' : 'Doctor:'}</strong> ${escapeHtml(doctorDisplayName)}</div>
+            <div><strong>${isAr ? 'المريض:' : 'Patient:'}</strong> ${escapeHtml(
+      activeLedgerPatientGroup.displayName
+    )}</div>
+            <div class="summary">
+              <div class="pill">${isAr ? 'عدد الدفعات:' : 'Payments:'} ${
+      activeLedgerPatientGroup.entries.length
+    }</div>
+              <div class="pill">${isAr ? 'إجمالي SYP:' : 'Total SYP:'} ${
+      activeLedgerPatientGroup.totalSypIn
+    } ${escapeHtml(currencyLabel('SYP'))}</div>
+              <div class="pill">${isAr ? 'إجمالي USD:' : 'Total USD:'} ${
+      activeLedgerPatientGroup.totalUsdIn
+    } ${escapeHtml(currencyLabel('USD'))}</div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>${isAr ? 'التاريخ' : 'Date'}</th>
+                  <th>${isAr ? 'البيان' : 'Entry'}</th>
+                  <th>${isAr ? 'الاختصاص' : 'Specialty'}</th>
+                  <th>${isAr ? 'المبلغ' : 'Amount'}</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+          <script>window.onload=function(){window.print();};</script>
+        </body>
+      </html>
+    `);
+    win.document.close();
+  };
 
   useEffect(() => {
     if (defaultVisitId && !followUpVisitId) {
@@ -329,7 +560,7 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
     setFollowUpBusy(true);
     setFollowUpMessage(null);
     try {
-     } catch (err) {
+    } catch (err) {
       setFollowUpMessage(err instanceof Error ? err.message : 'FOLLOW_UP_ERROR');
     } finally {
       setFollowUpBusy(false);
@@ -406,7 +637,7 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
       </div>
 
       <div className="p-4 sm:p-6">
-        {doctorPatients.length > 0 && (
+        {scopedDoctorPatients.length > 0 && (
           <div className={`mb-5 p-4 ${subCardClasses}`}>
             <div
               className={`clinic-patients-heading mb-2.5 text-xs font-black ${
@@ -414,11 +645,11 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
               }`}
             >
               {isAr
-                ? 'مرضى العيادة (اضغط على اسم المريض لعرض كامل رحلته):'
-                : 'Clinic Patients (Click a patient name to view full journey):'}
+                ? 'مرضى العيادة الخاصون بالطبيب (اضغط على اسم المريض لعرض كامل رحلته):'
+                : 'Doctor Patients (Click a patient name to view full journey):'}
             </div>
             <div className="flex flex-wrap gap-2">
-              {doctorPatients.map((pt) => {
+              {scopedDoctorPatients.map((pt) => {
                 const isSelected = pt.id === activePatientId;
                 return (
                   <button
@@ -585,7 +816,7 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
           </div>
         )}
 
-        {doctorPatients.length > 0 ? (
+        {scopedDoctorPatients.length > 0 ? (
           <form onSubmit={onAddVisit} className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label={isAr ? 'اختيار المراجع' : 'Select Patient'}>
@@ -594,7 +825,7 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
                   onChange={(e) => onChangeActivePatientId(e.target.value)}
                   className={inputClasses}
                 >
-                  {doctorPatients.map((p) => (
+                  {scopedDoctorPatients.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.fullName} ({stageLabels[p.journeyStage][language]})
                     </option>
@@ -793,12 +1024,11 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
             }`}
           >
             {isAr
-              ? 'لا توجد حالات مسندة حالياً في هذا القسم.'
-              : 'No patients currently assigned in this view.'}
+              ? 'لا توجد حالات مسندة لهذا الطبيب حالياً.'
+              : 'No patients currently assigned to this doctor.'}
           </p>
         )}
 
-        {/* نموذج المتابعة بعد الزيارة المرتبط بـ centerFlow.routes.js */}
         <form onSubmit={handleSaveFollowUp} className={`mt-6 space-y-3 p-4 sm:p-5 ${subCardClasses}`}>
           <div className="flex items-center gap-2">
             <CalendarCheck
@@ -855,6 +1085,218 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
             {followUpMessage && <span className="text-xs font-bold">{followUpMessage}</span>}
           </div>
         </form>
+
+        <div className={`mt-6 space-y-4 p-4 sm:p-5 text-xs ${subCardClasses}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Receipt
+                className={`h-4 w-4 ${darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'}`}
+              />
+              <h3
+                className={`text-sm font-black ${
+                  darkModeActive ? 'text-[#e3a7b5]' : 'text-[#5c1222]'
+                }`}
+              >
+                {isAr
+                  ? 'كشف مدفوعات المريض (من الحجز حتى الشفاء)'
+                  : 'Patient Payment History (Booking to Recovery)'}
+              </h3>
+            </div>
+            {activeLedgerPatientGroup && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handlePrintDoctorPatientStatement}
+                  style={primaryBtnStyle}
+                  className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[11px] font-black hover:brightness-105 transition"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>{isAr ? 'طباعة الكشف' : 'Print Statement'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedLedgerPatientKey(null)}
+                  className="rounded-lg border border-[#d89aa8] px-2.5 py-1.5 text-[11px] font-black dark:border-[#262626]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="relative">
+            <Search
+              className={`pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 ${
+                isAr ? 'right-3' : 'left-3'
+              } ${darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'}`}
+            />
+            <input
+              type="text"
+              value={ledgerLookupQuery}
+              onChange={(e) => setLedgerLookupQuery(e.target.value)}
+              placeholder={
+                isAr
+                  ? 'ابحث باسم المريض لعرض جميع الدفعات التي دفعها...'
+                  : 'Search patient name to view all payments...'
+              }
+              className={`${compactInputClasses} ${isAr ? 'pr-9' : 'pl-9'}`}
+            />
+          </div>
+
+          {matchingLedgerPatients.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {matchingLedgerPatients.map((grp) => {
+                const isActive = activeLedgerPatientGroup?.key === grp.key;
+                return (
+                  <button
+                    key={grp.key}
+                    type="button"
+                    onClick={() => setSelectedLedgerPatientKey(grp.key)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-black transition ${
+                      isActive
+                        ? 'border-[#7f1d32] bg-[#7f1d32] text-white'
+                        : darkModeActive
+                        ? 'border-[#d89aa8]/35 bg-[#121212] text-[#f9dce2] hover:bg-[#240b12]'
+                        : 'border-[#d89aa8] bg-white text-[#4a0e1c] hover:bg-[#fdf2f4]'
+                    }`}
+                  >
+                    <span>{grp.displayName}</span>
+                    <span className="rounded-full bg-black/15 px-1.5 py-0.5 text-[10px]">
+                      {grp.entries.length}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {activeLedgerPatientGroup ? (
+            <div className="space-y-3 pt-1">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div
+                  className={`rounded-xl border p-3 ${
+                    darkModeActive
+                      ? 'border-[#262626] bg-[#121212]'
+                      : 'border-[#e3a7b5] bg-white'
+                  }`}
+                >
+                  <div className="text-[11px] font-bold opacity-75">
+                    {isAr ? 'إجمالي SYP' : 'Total SYP'}
+                  </div>
+                  <div
+                    className={`mt-1 text-sm font-black ${
+                      darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
+                    }`}
+                  >
+                    {activeLedgerPatientGroup.totalSypIn} {currencyLabel('SYP')}
+                  </div>
+                </div>
+                <div
+                  className={`rounded-xl border p-3 ${
+                    darkModeActive
+                      ? 'border-[#262626] bg-[#121212]'
+                      : 'border-[#e3a7b5] bg-white'
+                  }`}
+                >
+                  <div className="text-[11px] font-bold opacity-75">
+                    {isAr ? 'إجمالي USD' : 'Total USD'}
+                  </div>
+                  <div
+                    className={`mt-1 text-sm font-black ${
+                      darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
+                    }`}
+                  >
+                    {activeLedgerPatientGroup.totalUsdIn} {currencyLabel('USD')}
+                  </div>
+                </div>
+                <div
+                  className={`rounded-xl border p-3 ${
+                    darkModeActive
+                      ? 'border-[#262626] bg-[#121212]'
+                      : 'border-[#e3a7b5] bg-white'
+                  }`}
+                >
+                  <div className="text-[11px] font-bold opacity-75">
+                    {isAr ? 'عدد الدفعات' : 'Payments Count'}
+                  </div>
+                  <div className="mt-1 text-sm font-black">
+                    {activeLedgerPatientGroup.entries.length}
+                  </div>
+                </div>
+                <div
+                  className={`rounded-xl border p-3 ${
+                    darkModeActive
+                      ? 'border-[#262626] bg-[#121212]'
+                      : 'border-[#e3a7b5] bg-white'
+                  }`}
+                >
+                  <div className="text-[11px] font-bold opacity-75">
+                    {isAr ? 'الفترة الزمنية' : 'Timeline'}
+                  </div>
+                  <div className="mt-1 text-[11px] font-black">
+                    {activeLedgerPatientGroup.firstDate || '-'} →{' '}
+                    {activeLedgerPatientGroup.lastDate || '-'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                {activeLedgerPatientGroup.entries.map((rec, i) => {
+                  const isSyp = isShamCashOrSypRecord(rec);
+                  const isExpense = rec.type === 'OPERATIONAL_EXPENSE';
+                  return (
+                    <div
+                      key={rec.id || `${activeLedgerPatientGroup.key}-${i}`}
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 ${
+                        darkModeActive
+                          ? 'border-[#262626] bg-[#121212]'
+                          : 'border-[#e3a7b5] bg-white'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-black ${
+                            darkModeActive
+                              ? 'bg-[#a8324c]/25 text-[#f9dce2]'
+                              : 'bg-[#fdf2f4] text-[#7f1d32]'
+                          }`}
+                        >
+                          {i + 1}
+                        </span>
+                        <div>
+                          <div className="font-black">{rec.patientName}</div>
+                          <div className="text-[11px] opacity-80">
+                            {rec.date || '-'} • {rec.specialtyName}
+                          </div>
+                        </div>
+                      </div>
+                      <div
+                        className={`font-black ${
+                          isExpense
+                            ? darkModeActive
+                              ? 'text-rose-300'
+                              : 'text-rose-700'
+                            : darkModeActive
+                            ? 'text-[#e3a7b5]'
+                            : 'text-[#7f1d32]'
+                        }`}
+                      >
+                        {isExpense ? '-' : '+'}
+                        {rec.amount} {currencyLabel(isSyp ? 'SYP' : 'USD')}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="text-[11px] font-semibold opacity-75">
+              {isAr
+                ? 'اختر اسم مريض من الاقتراحات أو اكتب اسمه في حقل البحث لعرض رحلة مدفوعاته.'
+                : 'Select a patient chip or type a name to inspect their payment timeline.'}
+            </div>
+          )}
+        </div>
 
         <div className={`mt-6 space-y-4 p-4 sm:p-5 ${subCardClasses}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">

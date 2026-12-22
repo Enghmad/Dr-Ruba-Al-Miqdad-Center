@@ -1,5 +1,5 @@
-import React from 'react';
-import { Wallet, Calendar, Download } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Wallet, Calendar, Download, Search, Printer, X, Receipt, Stethoscope } from 'lucide-react';
 
 export interface FinanceDoctorOption {
   id: string;
@@ -64,6 +64,22 @@ const primaryBtnStyle: React.CSSProperties = {
   color: '#ffffff',
 };
 
+const normalizeArabicName = (value: string) =>
+  String(value || '')
+    .toLowerCase()
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[\u064B-\u065F]/g, '')
+    .trim();
+
+const escapeHtml = (value: string) =>
+  String(value || '')
+    .replace(/&/g, '&')
+    .replace(/</g, '<')
+    .replace(/>/g, '>')
+    .replace(/"/g, '"');
+
 export const FinanceSection: React.FC<FinanceSectionProps> = ({
   language,
   isDark,
@@ -114,6 +130,227 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
         background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 52%, #a8324c 100%)',
         color: '#ffffff',
       };
+
+  const [lookupQuery, setLookupQuery] = useState('');
+  const [selectedPatientKey, setSelectedPatientKey] = useState<string | null>(null);
+
+  const doctorNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    activeDoctors.forEach((doc) => {
+      map.set(doc.id, doc.name[language] || doc.name.ar || doc.name.en || doc.id);
+    });
+    return map;
+  }, [activeDoctors, language]);
+
+  const patientGroups = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        key: string;
+        displayName: string;
+        entries: FinanceLedgerEntry[];
+        totalSypIn: number;
+        totalUsdIn: number;
+        totalExpense: number;
+        firstDate?: string;
+        lastDate?: string;
+        doctorsList: string[];
+        specialtiesList: string[];
+        hasMultipleSpecialties: boolean;
+      }
+    >();
+
+    allFinancialEntries.forEach((entry) => {
+      const rawName = (entry.patientName || '').trim();
+      const baseName = rawName.split('—')[0].trim() || rawName;
+      const key = normalizeArabicName(baseName || rawName) || 'unknown';
+      const isSyp = isShamCashOrSypRecord(entry);
+      const isExpense = entry.type === 'OPERATIONAL_EXPENSE';
+      const resolvedDoctorName =
+        (entry.doctorName || '').trim() ||
+        (entry.doctorId ? doctorNameById.get(entry.doctorId) || '' : '');
+      const resolvedSpecialtyName = (entry.specialtyName || '').trim();
+
+      const current = map.get(key) || {
+        key,
+        displayName: baseName || rawName || (isAr ? 'مريض غير مسمى' : 'Unnamed Patient'),
+        entries: [],
+        totalSypIn: 0,
+        totalUsdIn: 0,
+        totalExpense: 0,
+        firstDate: entry.date,
+        lastDate: entry.date,
+        doctorsList: [],
+        specialtiesList: [],
+        hasMultipleSpecialties: false,
+      };
+
+      current.entries.push(entry);
+      if (isExpense) {
+        current.totalExpense += Number(entry.amount) || 0;
+      } else if (isSyp) {
+        current.totalSypIn += Number(entry.amount) || 0;
+      } else {
+        current.totalUsdIn += Number(entry.amount) || 0;
+      }
+
+      if (resolvedDoctorName) {
+        const existsDoc = current.doctorsList.some(
+          (d) => normalizeArabicName(d) === normalizeArabicName(resolvedDoctorName)
+        );
+        if (!existsDoc) current.doctorsList.push(resolvedDoctorName);
+      }
+
+      if (resolvedSpecialtyName) {
+        const existsSpec = current.specialtiesList.some(
+          (s) => normalizeArabicName(s) === normalizeArabicName(resolvedSpecialtyName)
+        );
+        if (!existsSpec) current.specialtiesList.push(resolvedSpecialtyName);
+      }
+
+      current.hasMultipleSpecialties = current.specialtiesList.length > 1;
+
+      if (entry.date) {
+        if (!current.firstDate || entry.date < current.firstDate) current.firstDate = entry.date;
+        if (!current.lastDate || entry.date > current.lastDate) current.lastDate = entry.date;
+      }
+
+      map.set(key, current);
+    });
+
+    return Array.from(map.values()).sort((a, b) => b.entries.length - a.entries.length);
+  }, [allFinancialEntries, isShamCashOrSypRecord, doctorNameById, isAr]);
+
+  const matchingPatients = useMemo(() => {
+    const q = normalizeArabicName(lookupQuery);
+    if (!q) return patientGroups.slice(0, 8);
+    return patientGroups.filter(
+      (g) =>
+        normalizeArabicName(g.displayName).includes(q) ||
+        g.doctorsList.some((d) => normalizeArabicName(d).includes(q)) ||
+        g.specialtiesList.some((s) => normalizeArabicName(s).includes(q)) ||
+        g.entries.some((e) => normalizeArabicName(e.patientName || '').includes(q))
+    );
+  }, [patientGroups, lookupQuery]);
+
+  useEffect(() => {
+    if (!lookupQuery.trim()) return;
+    if (matchingPatients.length === 1) {
+      setSelectedPatientKey(matchingPatients[0].key);
+    }
+  }, [lookupQuery, matchingPatients]);
+
+  const activePatientGroup = useMemo(() => {
+    if (!selectedPatientKey) return null;
+    return patientGroups.find((g) => g.key === selectedPatientKey) || null;
+  }, [patientGroups, selectedPatientKey]);
+
+  const handlePrintPatientStatement = () => {
+    if (!activePatientGroup) return;
+    const win = window.open('', '_blank', 'width=720,height=560');
+    if (!win) return;
+
+    const rowsHtml = activePatientGroup.entries
+      .map((rec) => {
+        const isSyp = isShamCashOrSypRecord(rec);
+        const isExpense = rec.type === 'OPERATIONAL_EXPENSE';
+        const docText =
+          (rec.doctorName || '').trim() ||
+          (rec.doctorId ? doctorNameById.get(rec.doctorId) || '-' : '-');
+        return `
+          <tr>
+            <td>${escapeHtml(rec.date || '-')}</td>
+            <td>${escapeHtml(rec.patientName || '-')}</td>
+            <td>${escapeHtml(rec.specialtyName || '-')}</td>
+            <td>${escapeHtml(docText)}</td>
+            <td style="font-weight:bold;color:${isExpense ? '#b91c1c' : '#7f1d32'}">
+              ${isExpense ? '-' : '+'}${escapeHtml(String(rec.amount))} ${escapeHtml(
+          currencyLabel(isSyp ? 'SYP' : 'USD')
+        )}
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    const doctorsSummary =
+      activePatientGroup.doctorsList.length > 0
+        ? activePatientGroup.doctorsList.join(' ، ')
+        : '-';
+    const specialtiesSummary =
+      activePatientGroup.specialtiesList.length > 0
+        ? activePatientGroup.specialtiesList.join(' ، ')
+        : '-';
+
+    win.document.write(`
+      <html dir="${isAr ? 'rtl' : 'ltr'}" lang="${language}">
+        <head>
+          <meta charset="utf-8" />
+          <title>${isAr ? 'كشف مدفوعات مراجع' : 'Patient Statement'}</title>
+          <style>
+            body{font-family:Tahoma,Arial,sans-serif;padding:24px;background:#fdf2f4;color:#2a0810}
+            .box{max-width:680px;margin:0 auto;background:#fff;border:2px solid #7f1d32;border-radius:14px;padding:20px}
+            h2{margin:0 0 6px;color:#4a0e1c}
+            .meta{margin:6px 0;font-size:13px}
+            .warn{margin:8px 0;padding:8px 12px;border-radius:8px;background:#fff1f2;border:1px solid #fda4af;color:#9f1239;font-size:12px;font-weight:bold}
+            .summary{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0;font-size:13px}
+            .pill{background:#fdf2f4;border:1px solid #e3a7b5;border-radius:10px;padding:8px 12px;font-weight:bold}
+            table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
+            th,td{border:1px solid #e5c6ce;padding:8px;text-align:start}
+            th{background:#7f1d32;color:#fff}
+          </style>
+        </head>
+        <body>
+          <div class="box">
+            <h2>${isAr ? 'كشف مدفوعات المراجع (من الحجز حتى الشفاء)' : 'Patient Payment Statement'}</h2>
+            <div class="meta"><strong>${isAr ? 'الاسم:' : 'Patient:'}</strong> ${escapeHtml(
+      activePatientGroup.displayName
+    )}</div>
+            <div class="meta"><strong>${isAr ? 'الأطباء المختصون:' : 'Doctors:'}</strong> ${escapeHtml(
+      doctorsSummary
+    )}</div>
+            <div class="meta"><strong>${isAr ? 'الاختصاصات:' : 'Specialties:'}</strong> ${escapeHtml(
+      specialtiesSummary
+    )}</div>
+            ${
+              activePatientGroup.hasMultipleSpecialties
+                ? `<div class="warn">${
+                    isAr
+                      ? `تنبيه: المراجع يخضع لأكثر من اختصاص في نفس الوقت (${activePatientGroup.specialtiesList.length} اختصاصات).`
+                      : `Notice: Patient is undergoing multiple specialties simultaneously (${activePatientGroup.specialtiesList.length}).`
+                  }</div>`
+                : ''
+            }
+            <div class="summary">
+              <div class="pill">${isAr ? 'عدد الدفعات:' : 'Payments:'} ${
+      activePatientGroup.entries.length
+    }</div>
+              <div class="pill">${isAr ? 'إجمالي SYP:' : 'Total SYP:'} ${
+      activePatientGroup.totalSypIn
+    } ${escapeHtml(currencyLabel('SYP'))}</div>
+              <div class="pill">${isAr ? 'إجمالي USD:' : 'Total USD:'} ${
+      activePatientGroup.totalUsdIn
+    } ${escapeHtml(currencyLabel('USD'))}</div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>${isAr ? 'التاريخ' : 'Date'}</th>
+                  <th>${isAr ? 'البيان' : 'Entry'}</th>
+                  <th>${isAr ? 'الاختصاص' : 'Specialty'}</th>
+                  <th>${isAr ? 'الطبيب' : 'Doctor'}</th>
+                  <th>${isAr ? 'المبلغ' : 'Amount'}</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+          <script>window.onload=function(){window.print();};</script>
+        </body>
+      </html>
+    `);
+    win.document.close();
+  };
 
   return (
     <section className={`overflow-hidden ${cardClasses}`}>
@@ -236,6 +473,285 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
               {totalSypConfirmed} {currencyLabel('SYP')}
             </div>
           </div>
+        </div>
+
+        <div className={`mb-6 space-y-4 p-4 sm:p-5 text-xs ${subCardClasses}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Receipt
+                className={`h-4 w-4 ${darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'}`}
+              />
+              <h3
+                className={`text-sm font-black ${
+                  darkModeActive ? 'text-[#e3a7b5]' : 'text-[#5c1222]'
+                }`}
+              >
+                {isAr
+                  ? 'كشف مدفوعات المريض (من الحجز حتى الشفاء)'
+                  : 'Patient Payment History (Booking to Recovery)'}
+              </h3>
+            </div>
+            {activePatientGroup && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handlePrintPatientStatement}
+                  style={primaryBtnStyle}
+                  className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[11px] font-black hover:brightness-105 transition"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>{isAr ? 'طباعة الكشف' : 'Print Statement'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPatientKey(null)}
+                  className="rounded-lg border border-[#d89aa8] px-2.5 py-1.5 text-[11px] font-black dark:border-[#262626]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="relative">
+            <Search
+              className={`pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 ${
+                isAr ? 'right-3' : 'left-3'
+              } ${darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'}`}
+            />
+            <input
+              type="text"
+              value={lookupQuery}
+              onChange={(e) => setLookupQuery(e.target.value)}
+              placeholder={
+                isAr
+                  ? 'ابحث باسم المريض، اسم الدكتور المختص، أو الاختصاص...'
+                  : 'Search by patient name, specialist doctor, or specialty...'
+              }
+              className={`${compactInputClasses} ${isAr ? 'pr-9' : 'pl-9'}`}
+            />
+          </div>
+
+          {matchingPatients.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {matchingPatients.map((grp) => {
+                const isActive = activePatientGroup?.key === grp.key;
+                return (
+                  <button
+                    key={grp.key}
+                    type="button"
+                    onClick={() => setSelectedPatientKey(grp.key)}
+                    className={`inline-flex flex-wrap items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-black transition ${
+                      isActive
+                        ? 'border-[#7f1d32] bg-[#7f1d32] text-white'
+                        : darkModeActive
+                        ? 'border-[#d89aa8]/35 bg-[#121212] text-[#f9dce2] hover:bg-[#240b12]'
+                        : 'border-[#d89aa8] bg-white text-[#4a0e1c] hover:bg-[#fdf2f4]'
+                    }`}
+                  >
+                    <span>{grp.displayName}</span>
+                    {grp.doctorsList.length > 0 && (
+                      <span
+                        className={`text-[10px] font-bold ${
+                          isActive ? 'text-white/90' : 'opacity-80'
+                        }`}
+                      >
+                        • {grp.doctorsList.join(' / ')}
+                      </span>
+                    )}
+                    {grp.hasMultipleSpecialties && (
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[9px] font-black ${
+                          isActive
+                            ? 'bg-amber-300 text-[#3b0814]'
+                            : darkModeActive
+                            ? 'bg-amber-500/20 text-amber-200'
+                            : 'bg-amber-100 text-amber-900'
+                        }`}
+                      >
+                        {isAr
+                          ? `متعدد الاختصاصات (${grp.specialtiesList.length})`
+                          : `Multi-Specialty (${grp.specialtiesList.length})`}
+                      </span>
+                    )}
+                    <span className="rounded-full bg-black/15 px-1.5 py-0.5 text-[10px]">
+                      {grp.entries.length}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {activePatientGroup ? (
+            <div className="space-y-3 pt-1">
+              <div
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 ${
+                  darkModeActive
+                    ? 'border-[#262626] bg-[#121212]'
+                    : 'border-[#e3a7b5] bg-white'
+                }`}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <Stethoscope
+                    className={`h-4 w-4 ${
+                      darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
+                    }`}
+                  />
+                  <span className="font-black">
+                    {isAr ? 'الدكتور المختص:' : 'Specialist Doctor:'}
+                  </span>
+                  <span className="font-bold">
+                    {activePatientGroup.doctorsList.length > 0
+                      ? activePatientGroup.doctorsList.join(' ، ')
+                      : isAr
+                      ? 'غير محدد'
+                      : 'Unassigned'}
+                  </span>
+                </div>
+
+                {activePatientGroup.hasMultipleSpecialties && (
+                  <span
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-black ${
+                      darkModeActive
+                        ? 'border-amber-400/50 bg-amber-950/60 text-amber-200'
+                        : 'border-amber-300 bg-amber-50 text-amber-900'
+                    }`}
+                  >
+                    {isAr
+                      ? `يخضع لـ ${activePatientGroup.specialtiesList.length} اختصاصات في نفس الوقت: ${activePatientGroup.specialtiesList.join(' ، ')}`
+                      : `Concurrent specialties (${activePatientGroup.specialtiesList.length}): ${activePatientGroup.specialtiesList.join(', ')}`}
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div
+                  className={`rounded-xl border p-3 ${
+                    darkModeActive
+                      ? 'border-[#262626] bg-[#121212]'
+                      : 'border-[#e3a7b5] bg-white'
+                  }`}
+                >
+                  <div className="text-[11px] font-bold opacity-75">
+                    {isAr ? 'إجمالي SYP' : 'Total SYP'}
+                  </div>
+                  <div
+                    className={`mt-1 text-sm font-black ${
+                      darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
+                    }`}
+                  >
+                    {activePatientGroup.totalSypIn} {currencyLabel('SYP')}
+                  </div>
+                </div>
+                <div
+                  className={`rounded-xl border p-3 ${
+                    darkModeActive
+                      ? 'border-[#262626] bg-[#121212]'
+                      : 'border-[#e3a7b5] bg-white'
+                  }`}
+                >
+                  <div className="text-[11px] font-bold opacity-75">
+                    {isAr ? 'إجمالي USD' : 'Total USD'}
+                  </div>
+                  <div
+                    className={`mt-1 text-sm font-black ${
+                      darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
+                    }`}
+                  >
+                    {activePatientGroup.totalUsdIn} {currencyLabel('USD')}
+                  </div>
+                </div>
+                <div
+                  className={`rounded-xl border p-3 ${
+                    darkModeActive
+                      ? 'border-[#262626] bg-[#121212]'
+                      : 'border-[#e3a7b5] bg-white'
+                  }`}
+                >
+                  <div className="text-[11px] font-bold opacity-75">
+                    {isAr ? 'عدد الدفعات' : 'Payments Count'}
+                  </div>
+                  <div className="mt-1 text-sm font-black">
+                    {activePatientGroup.entries.length}
+                  </div>
+                </div>
+                <div
+                  className={`rounded-xl border p-3 ${
+                    darkModeActive
+                      ? 'border-[#262626] bg-[#121212]'
+                      : 'border-[#e3a7b5] bg-white'
+                  }`}
+                >
+                  <div className="text-[11px] font-bold opacity-75">
+                    {isAr ? 'الفترة الزمنية' : 'Timeline'}
+                  </div>
+                  <div className="mt-1 text-[11px] font-black">
+                    {activePatientGroup.firstDate || '-'} → {activePatientGroup.lastDate || '-'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                {activePatientGroup.entries.map((rec, i) => {
+                  const isSyp = isShamCashOrSypRecord(rec);
+                  const isExpense = rec.type === 'OPERATIONAL_EXPENSE';
+                  const docLabel =
+                    (rec.doctorName || '').trim() ||
+                    (rec.doctorId ? doctorNameById.get(rec.doctorId) || '' : '');
+                  return (
+                    <div
+                      key={rec.id || `${activePatientGroup.key}-${i}`}
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 ${
+                        darkModeActive
+                          ? 'border-[#262626] bg-[#121212]'
+                          : 'border-[#e3a7b5] bg-white'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-black ${
+                            darkModeActive
+                              ? 'bg-[#a8324c]/25 text-[#f9dce2]'
+                              : 'bg-[#fdf2f4] text-[#7f1d32]'
+                          }`}
+                        >
+                          {i + 1}
+                        </span>
+                        <div>
+                          <div className="font-black">{rec.patientName}</div>
+                          <div className="text-[11px] opacity-80">
+                            {rec.date || '-'} • {rec.specialtyName}
+                            {docLabel ? ` • ${docLabel}` : ''}
+                          </div>
+                        </div>
+                      </div>
+                      <div
+                        className={`font-black ${
+                          isExpense
+                            ? darkModeActive
+                              ? 'text-rose-300'
+                              : 'text-rose-700'
+                            : darkModeActive
+                            ? 'text-[#e3a7b5]'
+                            : 'text-[#7f1d32]'
+                        }`}
+                      >
+                        {isExpense ? '-' : '+'}
+                        {rec.amount} {currencyLabel(isSyp ? 'SYP' : 'USD')}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="text-[11px] font-semibold opacity-75">
+              {isAr
+                ? 'اختر اسم مريض من الاقتراحات أو ابحث بالاسم أو الدكتور المختص لعرض رحلة مدفوعاته وحالة تعدد الاختصاصات.'
+                : 'Select a patient chip or search by name or specialist doctor to view payments and multi-specialty status.'}
+            </div>
+          )}
         </div>
 
         <div className="mb-6 space-y-3">

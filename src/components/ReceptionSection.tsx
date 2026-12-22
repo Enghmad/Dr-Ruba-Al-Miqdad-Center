@@ -256,6 +256,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [stageFilter, setStageFilter] = useState<'ALL' | Patient['journeyStage']>('ALL');
+  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
 
   const [fullName, setFullName] = useState('');
   const [age, setAge] = useState('');
@@ -296,6 +297,21 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
       return nameMatch || phoneMatch || idMatch;
     });
   }, [patients, searchQuery, stageFilter]);
+
+  useEffect(() => {
+    if (filteredPatients.length === 0) {
+      setSelectedPatientId(null);
+      return;
+    }
+    if (!selectedPatientId || !filteredPatients.some((p) => p.id === selectedPatientId)) {
+      setSelectedPatientId(filteredPatients[0].id);
+    }
+  }, [filteredPatients, selectedPatientId]);
+
+  const selectedPatient = useMemo(() => {
+    if (filteredPatients.length === 0) return null;
+    return filteredPatients.find((p) => p.id === selectedPatientId) || filteredPatients[0];
+  }, [filteredPatients, selectedPatientId]);
 
   const filteredDoctors = useMemo(() => {
     const targetSpec = specialtyId || defaultSpecialtyId;
@@ -500,6 +516,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
 
     setLocalReplies((prev) => ({ ...prev, [createdPatient.id]: replyObj }));
     onReplyToPatient?.(createdPatient.id, replyObj);
+    setSelectedPatientId(createdPatient.id);
     setIssuedCard({
       cardNumber: `NBD-${Date.now().toString().slice(-6)}`,
       issuedAt: new Date().toLocaleString(isAr ? 'ar-SY' : 'en-US'),
@@ -555,6 +572,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
 
     onDeletePatient(pt.id);
     if (issuedCard?.patient.id === pt.id) setIssuedCard(null);
+    if (selectedPatientId === pt.id) setSelectedPatientId(null);
   };
 
   const handlePrintPatientCard = (card: IssuedPatientCard) => {
@@ -1517,32 +1535,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
           </div>
         </div>
 
-        {/* فتح سريع لرحلة المريض عند تطابق نتيجة واحدة */}
-        {searchQuery.trim() !== '' && filteredPatients.length === 1 && (
-          <div
-            className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs font-black ${
-              darkModeActive
-                ? 'border-[#d89aa8]/45 bg-[#240b12] text-[#f9dce2]'
-                : 'border-[#d89aa8] bg-[#fdf2f4] text-[#4a0e1c]'
-            }`}
-          >
-            <span>
-              {isAr
-                ? `تم العثور على المريض: ${filteredPatients[0].fullName}`
-                : `Found patient: ${filteredPatients[0].fullName}`}
-            </span>
-            <button
-              type="button"
-              onClick={() => onSelectPatientReport(filteredPatients[0].id)}
-              style={primaryBtnStyle}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-black hover:brightness-105 transition"
-            >
-              <FileText className="h-3.5 w-3.5" />
-              <span>{isAr ? 'عرض رحلة المريض فوراً' : 'Open Patient Journey'}</span>
-            </button>
-          </div>
-        )}
-
+        {/* قائمة بأسماء المرضى + بطاقة المريض المحدد فقط */}
         {filteredPatients.length === 0 ? (
           <div
             className={`rounded-xl border p-6 text-center text-xs font-black ${subCardClasses}`}
@@ -1552,254 +1545,313 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
               : 'No patients match your current search or stage filter.'}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {filteredPatients.map((pt) => {
-              const ptSlot = getPatientSlot(pt);
-              const ptReply = getPatientReply(pt);
-              const isReplyingThis = activeReplyPatientId === pt.id;
-              const confirmedPayment = confirmedPaymentsMap[pt.id];
-
-              return (
-                <div
-                  key={pt.id}
-                  className={`flex flex-col justify-between p-4 text-xs ${subCardClasses}`}
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <button
-                          type="button"
-                          onClick={() => onSelectPatientReport(pt.id)}
-                          className="text-sm font-black underline hover:opacity-80"
-                        >
-                          {pt.fullName}
-                        </button>
-                        <div className="mt-0.5 font-semibold">
-                          {isAr ? 'العمر:' : 'Age:'} {pt.age} • {pt.phone || '-'}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className={`rounded-lg border px-2.5 py-0.5 text-[11px] font-black ${
-                            darkModeActive
-                              ? 'border-[#d89aa8]/40 bg-[#a8324c]/20 text-[#f9dce2]'
-                              : 'border-[#d89aa8] bg-[#fdf2f4] text-[#5c1222]'
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div
+              className={`max-h-115 overflow-y-auto p-2.5 text-xs lg:col-span-5 ${subCardClasses}`}
+            >
+              <div className="mb-2 px-2 text-[11px] font-black opacity-80">
+                {isAr ? 'قائمة أسماء المرضى (اضغط لعرض البطاقة):' : 'Patient Names (Click to view):'}
+              </div>
+              <div className="divide-y divide-[#e3a7b5]/50 dark:divide-[#262626]">
+                {filteredPatients.map((pt) => {
+                  const isSelected = selectedPatient?.id === pt.id;
+                  return (
+                    <button
+                      key={pt.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedPatientId(pt.id);
+                        setActiveReplyPatientId(null);
+                      }}
+                      className={`flex w-full items-center justify-between gap-2 px-3 py-2.5 text-start transition ${
+                        isSelected
+                          ? darkModeActive
+                            ? 'rounded-lg bg-[#a8324c]/25 text-white ring-1 ring-[#d89aa8]/60'
+                            : 'rounded-lg bg-[#7f1d32] text-white'
+                          : darkModeActive
+                          ? 'hover:bg-[#1f1f1f]'
+                          : 'hover:bg-white/80'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-black">{pt.fullName}</div>
+                        <div
+                          className={`truncate text-[10px] ${
+                            isSelected ? 'opacity-90' : 'opacity-70'
                           }`}
                         >
-                          {stageLabels[pt.journeyStage]?.[language] ?? pt.journeyStage}
-                        </span>
+                          {pt.phone || '-'} {pt.age ? `• ${pt.age}` : ''}
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-black ${
+                          isSelected
+                            ? 'border-white/40 bg-white/15 text-white'
+                            : darkModeActive
+                            ? 'border-[#d89aa8]/35 bg-[#121212] text-[#f9dce2]'
+                            : 'border-[#d89aa8] bg-white text-[#5c1222]'
+                        }`}
+                      >
+                        {stageLabels[pt.journeyStage]?.[language] ?? pt.journeyStage}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-                        {onDeletePatient && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeletePatientClick(pt)}
-                            title={isAr ? 'حذف المريض' : 'Delete Patient'}
-                            aria-label={isAr ? 'حذف المريض' : 'Delete Patient'}
-                            className={`rounded-lg border p-1 transition ${
+            <div className="lg:col-span-7">
+              {selectedPatient &&
+                (() => {
+                  const pt = selectedPatient;
+                  const ptSlot = getPatientSlot(pt);
+                  const ptReply = getPatientReply(pt);
+                  const isReplyingThis = activeReplyPatientId === pt.id;
+                  const confirmedPayment = confirmedPaymentsMap[pt.id];
+
+                  return (
+                    <div className={`flex flex-col justify-between p-4 text-xs ${subCardClasses}`}>
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <button
+                              type="button"
+                              onClick={() => onSelectPatientReport(pt.id)}
+                              className="text-sm font-black underline hover:opacity-80"
+                            >
+                              {pt.fullName}
+                            </button>
+                            <div className="mt-0.5 font-semibold">
+                              {isAr ? 'العمر:' : 'Age:'} {pt.age} • {pt.phone || '-'}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`rounded-lg border px-2.5 py-0.5 text-[11px] font-black ${
+                                darkModeActive
+                                  ? 'border-[#d89aa8]/40 bg-[#a8324c]/20 text-[#f9dce2]'
+                                  : 'border-[#d89aa8] bg-[#fdf2f4] text-[#5c1222]'
+                              }`}
+                            >
+                              {stageLabels[pt.journeyStage]?.[language] ?? pt.journeyStage}
+                            </span>
+
+                            {onDeletePatient && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeletePatientClick(pt)}
+                                title={isAr ? 'حذف المريض' : 'Delete Patient'}
+                                aria-label={isAr ? 'حذف المريض' : 'Delete Patient'}
+                                className={`rounded-lg border p-1 transition ${
+                                  darkModeActive
+                                    ? 'border-rose-500/45 bg-rose-950/65 text-rose-200 hover:bg-rose-900/75'
+                                    : 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100'
+                                }`}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {ptSlot && (
+                          <div
+                            style={
                               darkModeActive
-                                ? 'border-rose-500/45 bg-rose-950/65 text-rose-200 hover:bg-rose-900/75'
-                                : 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100'
+                                ? {
+                                    backgroundColor: '#121212',
+                                    color: '#f9dce2',
+                                    borderColor: 'rgba(216, 154, 168, 0.45)',
+                                  }
+                                : {
+                                    background:
+                                      'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 55%, #a8324c 100%)',
+                                    color: '#ffffff',
+                                    borderColor: '#d89aa8',
+                                  }
+                            }
+                            className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-black"
+                          >
+                            <CalendarClock className="h-3.5 w-3.5" />
+                            <span>
+                              {isAr ? 'الموعد:' : 'Slot:'} {ptSlot}
+                            </span>
+                          </div>
+                        )}
+
+                        {confirmedPayment && (
+                          <div
+                            className={`mt-2 text-[11px] font-black ${
+                              darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                             }`}
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                            {isAr ? 'العربون المؤكد:' : 'Confirmed Deposit:'}{' '}
+                            {confirmedPayment.depositAmount} {currencyLabel('SYP')}
+                          </div>
                         )}
-                      </div>
-                    </div>
 
-                    {ptSlot && (
-                      <div
-                        style={
-                          darkModeActive
-                            ? {
-                                backgroundColor: '#121212',
-                                color: '#f9dce2',
-                                borderColor: 'rgba(216, 154, 168, 0.45)',
+                        <p className="mt-2 font-semibold">
+                          {pt.symptoms || (isAr ? 'لا توجد أعراض مسجلة' : 'No symptoms recorded')}
+                        </p>
+
+                        {ptReply && !isReplyingThis && (
+                          <div
+                            className={`mt-2.5 rounded-xl border p-2.5 text-[11px] ${
+                              darkModeActive
+                                ? 'border-[#262626] bg-[#121212] text-white'
+                                : 'border-[#e3a7b5] bg-white text-[#3b0814]'
+                            }`}
+                          >
+                            <div
+                              className={`flex items-center justify-between gap-2 font-black ${
+                                darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
+                              }`}
+                            >
+                              <span className="inline-flex items-center gap-1">
+                                <MessageSquareReply className="h-3.5 w-3.5" />
+                                <span>{isAr ? 'رد الاستقبال:' : 'Reception Reply:'}</span>
+                              </span>
+                              {ptReply.updatedAt && (
+                                <span className="text-[10px] font-semibold">
+                                  {ptReply.updatedAt}
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1 font-bold">{ptReply.message}</div>
+                            {ptReply.suggestedSlot && (
+                              <div className="mt-0.5 text-[10px] font-bold">
+                                {isAr ? 'الوقت المقترح/المعتمد:' : 'Suggested/Confirmed Slot:'}{' '}
+                                {ptReply.suggestedSlot}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {isReplyingThis ? (
+                          <div
+                            className={`mt-2.5 space-y-2 rounded-xl border p-2.5 ${
+                              darkModeActive
+                                ? 'border-[#262626] bg-[#121212]'
+                                : 'border-[#e3a7b5] bg-white'
+                            }`}
+                          >
+                            {renderReplyQuickButtons(replyDraftSlot || ptSlot || '', (t, txt) => {
+                              setReplyDraftType(t);
+                              setReplyDraftText(txt);
+                            })}
+                            <input
+                              type="text"
+                              value={replyDraftSlot}
+                              onChange={(e) => setReplyDraftSlot(e.target.value)}
+                              placeholder={
+                                isAr
+                                  ? 'الوقت المقترح / المعتمد (اختياري)'
+                                  : 'Suggested/Confirmed slot'
                               }
-                            : {
-                                background:
-                                  'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 55%, #a8324c 100%)',
-                                color: '#ffffff',
-                                borderColor: '#d89aa8',
+                              className={compactInputClasses}
+                            />
+                            <input
+                              type="text"
+                              value={replyDraftText}
+                              onChange={(e) => setReplyDraftText(e.target.value)}
+                              placeholder={
+                                isAr
+                                  ? 'اكتب رد الاستقبال للمريض...'
+                                  : 'Write reception reply for patient...'
                               }
-                        }
-                        className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-black"
-                      >
-                        <CalendarClock className="h-3.5 w-3.5" />
-                        <span>
-                          {isAr ? 'الموعد:' : 'Slot:'} {ptSlot}
-                        </span>
-                      </div>
-                    )}
+                              className={compactInputClasses}
+                            />
+                            <div className="flex justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setActiveReplyPatientId(null)}
+                                className={`rounded-lg border px-2.5 py-1 text-[11px] font-black transition ${
+                                  darkModeActive
+                                    ? 'border-[#262626] bg-[#171717] text-white hover:bg-[#240b12]'
+                                    : 'border-[#d89aa8] bg-white text-[#4a0e1c] hover:bg-[#fdf2f4]'
+                                }`}
+                              >
+                                {isAr ? 'إلغاء' : 'Cancel'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleSavePatientReply(pt.id)}
+                                style={primaryBtnStyle}
+                                className="rounded-lg px-3 py-1 text-[11px] font-black text-white hover:opacity-95 transition"
+                              >
+                                {isAr ? 'إرسال الرد' : 'Send Reply'}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => onSelectPatientReport(pt.id)}
+                              style={primaryBtnStyle}
+                              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-black hover:brightness-105 transition"
+                            >
+                              <FileText className="h-3.5 w-3.5" />
+                              <span>{isAr ? 'عرض الرحلة' : 'View Journey'}</span>
+                            </button>
 
-                    {confirmedPayment && (
-                      <div
-                        className={`mt-2 text-[11px] font-black ${
-                          darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
-                        }`}
-                      >
-                        {isAr ? 'العربون المؤكد:' : 'Confirmed Deposit:'}{' '}
-                        {confirmedPayment.depositAmount} {currencyLabel('SYP')}
-                      </div>
-                    )}
-
-                    <p className="mt-2 font-semibold">
-                      {pt.symptoms || (isAr ? 'لا توجد أعراض مسجلة' : 'No symptoms recorded')}
-                    </p>
-
-                    {ptReply && !isReplyingThis && (
-                      <div
-                        className={`mt-2.5 rounded-xl border p-2.5 text-[11px] ${
-                          darkModeActive
-                            ? 'border-[#262626] bg-[#121212] text-white'
-                            : 'border-[#e3a7b5] bg-white text-[#3b0814]'
-                        }`}
-                      >
-                        <div
-                          className={`flex items-center justify-between gap-2 font-black ${
-                            darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
-                          }`}
-                        >
-                          <span className="inline-flex items-center gap-1">
-                            <MessageSquareReply className="h-3.5 w-3.5" />
-                            <span>{isAr ? 'رد الاستقبال:' : 'Reception Reply:'}</span>
-                          </span>
-                          {ptReply.updatedAt && (
-                            <span className="text-[10px] font-semibold">{ptReply.updatedAt}</span>
-                          )}
-                        </div>
-                        <div className="mt-1 font-bold">{ptReply.message}</div>
-                        {ptReply.suggestedSlot && (
-                          <div className="mt-0.5 text-[10px] font-bold">
-                            {isAr ? 'الوقت المقترح/المعتمد:' : 'Suggested/Confirmed Slot:'}{' '}
-                            {ptReply.suggestedSlot}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const existing = getPatientReply(pt);
+                                setActiveReplyPatientId(pt.id);
+                                setReplyDraftType(existing?.status || 'CAN_COME_NOW');
+                                setReplyDraftSlot(existing?.suggestedSlot || ptSlot || '');
+                                setReplyDraftText(existing?.message || '');
+                              }}
+                              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-black transition ${
+                                darkModeActive
+                                  ? 'border-[#d89aa8]/45 bg-[#121212] text-[#f9dce2] hover:bg-[#240b12]'
+                                  : 'border-[#d89aa8] bg-[#fdf2f4] text-[#4a0e1c] hover:bg-[#f9dce2]'
+                              }`}
+                            >
+                              <MessageSquareReply className="h-3.5 w-3.5" />
+                              <span>
+                                {ptReply
+                                  ? isAr
+                                    ? 'تعديل الرد'
+                                    : 'Edit Reply'
+                                  : isAr
+                                  ? 'رد / وقت'
+                                  : 'Reply / Time'}
+                              </span>
+                            </button>
                           </div>
                         )}
                       </div>
-                    )}
 
-                    {isReplyingThis ? (
                       <div
-                        className={`mt-2.5 space-y-2 rounded-xl border p-2.5 ${
-                          darkModeActive
-                            ? 'border-[#262626] bg-[#121212]'
-                            : 'border-[#e3a7b5] bg-white'
+                        className={`mt-3.5 border-t pt-3 ${
+                          darkModeActive ? 'border-[#262626]' : 'border-[#e3a7b5]'
                         }`}
                       >
-                        {renderReplyQuickButtons(replyDraftSlot || ptSlot || '', (t, txt) => {
-                          setReplyDraftType(t);
-                          setReplyDraftText(txt);
-                        })}
-                        <input
-                          type="text"
-                          value={replyDraftSlot}
-                          onChange={(e) => setReplyDraftSlot(e.target.value)}
-                          placeholder={
-                            isAr ? 'الوقت المقترح / المعتمد (اختياري)' : 'Suggested/Confirmed slot'
+                        <label className="mb-1 block text-[11px] font-black">
+                          {isAr ? 'تحديث مرحلة الرحلة' : 'Update Journey Stage'}
+                        </label>
+                        <select
+                          value={pt.journeyStage}
+                          onChange={(e) =>
+                            onUpdatePatientStage(pt.id, e.target.value as Patient['journeyStage'])
                           }
                           className={compactInputClasses}
-                        />
-                        <input
-                          type="text"
-                          value={replyDraftText}
-                          onChange={(e) => setReplyDraftText(e.target.value)}
-                          placeholder={
-                            isAr
-                              ? 'اكتب رد الاستقبال للمريض...'
-                              : 'Write reception reply for patient...'
-                          }
-                          className={compactInputClasses}
-                        />
-                        <div className="flex justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setActiveReplyPatientId(null)}
-                            className={`rounded-lg border px-2.5 py-1 text-[11px] font-black transition ${
-                              darkModeActive
-                                ? 'border-[#262626] bg-[#171717] text-white hover:bg-[#240b12]'
-                                : 'border-[#d89aa8] bg-white text-[#4a0e1c] hover:bg-[#fdf2f4]'
-                            }`}
-                          >
-                            {isAr ? 'إلغاء' : 'Cancel'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleSavePatientReply(pt.id)}
-                            style={primaryBtnStyle}
-                            className="rounded-lg px-3 py-1 text-[11px] font-black text-white hover:opacity-95 transition"
-                          >
-                            {isAr ? 'إرسال الرد' : 'Send Reply'}
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => onSelectPatientReport(pt.id)}
-                          style={primaryBtnStyle}
-                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-black hover:brightness-105 transition"
                         >
-                          <FileText className="h-3.5 w-3.5" />
-                          <span>{isAr ? 'عرض الرحلة' : 'View Journey'}</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const existing = getPatientReply(pt);
-                            setActiveReplyPatientId(pt.id);
-                            setReplyDraftType(existing?.status || 'CAN_COME_NOW');
-                            setReplyDraftSlot(existing?.suggestedSlot || ptSlot || '');
-                            setReplyDraftText(existing?.message || '');
-                          }}
-                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-black transition ${
-                            darkModeActive
-                              ? 'border-[#d89aa8]/45 bg-[#121212] text-[#f9dce2] hover:bg-[#240b12]'
-                              : 'border-[#d89aa8] bg-[#fdf2f4] text-[#4a0e1c] hover:bg-[#f9dce2]'
-                          }`}
-                        >
-                          <MessageSquareReply className="h-3.5 w-3.5" />
-                          <span>
-                            {ptReply
-                              ? isAr
-                                ? 'تعديل الرد'
-                                : 'Edit Reply'
-                              : isAr
-                              ? 'رد / وقت'
-                              : 'Reply / Time'}
-                          </span>
-                        </button>
+                          {Object.entries(stageLabels).map(([key, lbl]) => (
+                            <option key={key} value={key}>
+                              {lbl[language]}
+                            </option>
+                          ))}
+                        </select>
                       </div>
-                    )}
-                  </div>
-
-                  <div
-                    className={`mt-3.5 border-t pt-3 ${
-                      darkModeActive ? 'border-[#262626]' : 'border-[#e3a7b5]'
-                    }`}
-                  >
-                    <label className="mb-1 block text-[11px] font-black">
-                      {isAr ? 'تحديث مرحلة الرحلة' : 'Update Journey Stage'}
-                    </label>
-                    <select
-                      value={pt.journeyStage}
-                      onChange={(e) =>
-                        onUpdatePatientStage(pt.id, e.target.value as Patient['journeyStage'])
-                      }
-                      className={compactInputClasses}
-                    >
-                      {Object.entries(stageLabels).map(([key, lbl]) => (
-                        <option key={key} value={key}>
-                          {lbl[language]}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              );
-            })}
+                    </div>
+                  );
+                })()}
+            </div>
           </div>
         )}
       </div>

@@ -48,7 +48,7 @@ function toPgSql(sql) {
           ? updateCols.map((c) => `${c} = EXCLUDED.${c}`).join(', ')
           : `${pkCol} = EXCLUDED.${pkCol}`;
 
-      return `INSERT INTO ${table} (${cols}) VALUES (${vals}) ON CONFLICT (${pkCol}) DO UPDATE SET${updateClause}`;
+      return `INSERT INTO ${table} (${cols}) VALUES (${vals}) ON CONFLICT (${pkCol}) DO UPDATE SET ${updateClause}`;
     }
   );
 

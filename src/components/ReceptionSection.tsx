@@ -160,10 +160,9 @@ const extractDoctorDefaultSlots = (doc: ReceptionDoctorOption, lang: 'ar' | 'en'
   if (Array.isArray(doc.slots) && doc.slots.length > 0) return doc.slots.filter(Boolean);
   const raw = getDoctorRawSchedule(doc, lang).trim();
   if (!raw) {
-    return lang === 'ar'
-      ? ['الفترة الصباحية (09:00 - 12:00)', 'الفترة المسائية (04:00 - 08:00)']
-      : ['Morning Shift (09:00 - 12:00)', 'Evening Shift (04:00 - 08:00)'];
-  }
+  return [];
+}
+
   const parts = raw
     .split(/[،,|;\n]+/)
     .map((i) => i.trim())

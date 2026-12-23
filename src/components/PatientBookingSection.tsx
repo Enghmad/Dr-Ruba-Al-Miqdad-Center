@@ -134,19 +134,16 @@ const getDoctorScheduleSlots = (
     return externalSlots.filter(Boolean);
   }
   if (!doc) {
-    return lang === 'ar'
-      ? ['الفترة الصباحية (09:00 - 12:00)', 'الفترة المسائية (04:00 - 08:00)']
-      : ['Morning Shift (09:00 - 12:00)', 'Evening Shift (04:00 - 08:00)'];
-  }
-  if (Array.isArray(doc.slots)) {
-    return doc.slots.filter(Boolean);
-  }
-  const raw = getDoctorScheduleText(doc, lang).trim();
-  if (!raw) {
-    return lang === 'ar'
-      ? ['الفترة الصباحية (09:00 - 12:00)', 'الفترة المسائية (04:00 - 08:00)']
-      : ['Morning Shift (09:00 - 12:00)', 'Evening Shift (04:00 - 08:00)'];
-  }
+  return [];
+}
+if (Array.isArray(doc.slots)) {
+  return doc.slots.filter(Boolean);
+}
+const raw = getDoctorScheduleText(doc, lang).trim();
+if (!raw) {
+  return [];
+}
+
   const parts = raw
     .split(/[،,|;\n]+/)
     .map((item) => item.trim())

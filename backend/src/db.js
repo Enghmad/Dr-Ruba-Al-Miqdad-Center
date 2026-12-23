@@ -275,47 +275,4 @@ export async function initDatabase() {
 
   await ensureFinancialDoctorColumns();
   await ensureDoctorsColumns();
-
-  const specRow = await db.prepare('SELECT COUNT(*) AS count FROM specialties').get();
-  if (Number(specRow?.count || 0) === 0) {
-    const insertSpec = db.prepare(`
-      INSERT INTO specialties (id, name_ar, name_en, description_ar, description_en)
-      VALUES (?, ?, ?, ?, ?)
-    `);
-    await insertSpec.run(
-      'dentistry',
-      'طب الأسنان',
-      'Dentistry',
-      'علاج الجذور، التركيبات، طب أسنان الأطفال، وتجميل الابتسامة.',
-      'Endodontics, prosthetics, pediatric dentistry, and smile aesthetics.'
-    );
-    await insertSpec.run(
-      'internal-medicine',
-      'الطب الباطني والداخلية',
-      'Internal Medicine',
-      'تشخيص ومتابعة الأمراض الباطنية والسكري والضغط والهضم.',
-      'Diagnosis and management of internal disorders, diabetes, hypertension, and GI.'
-    );
-    await insertSpec.run(
-      'cardiology',
-      'أمراض القلب والشرايين',
-      'Cardiology',
-      'تخطيط القلب، الإيكو، ومتابعة ضغط الدم والوقاية القلبية.',
-      'ECG, echocardiography, blood pressure care, and cardiovascular prevention.'
-    );
-    await insertSpec.run(
-      'neurology',
-      'الأمراض العصبية',
-      'Neurology',
-      'علاج الصداع المزمن، الاعتلالات العصبية، واضطرابات التوازن.',
-      'Chronic headache care, neuropathies, and balance disorders.'
-    );
-    await insertSpec.run(
-      'cosmetic',
-      'الجلدية والتجميل الطبي',
-      'Dermatology & Medical Aesthetics',
-      'العناية بالبشرة، علاج التصبغات، والإجراءات التجميلية الآمنة.',
-      'Skin care, pigmentation treatment, and safe aesthetic procedures.'
-    );
-  }
 }

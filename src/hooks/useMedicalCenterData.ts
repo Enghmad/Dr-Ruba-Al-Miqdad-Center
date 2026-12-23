@@ -31,16 +31,13 @@ export const resolveNotifTime = (item: ExpirableNotificationItem, fallback: numb
   return match?.[1] ? Number(match[1]) || fallback : fallback;
 };
 
-export const parseDoctorSlots = (scheduleText: string, isAr: boolean): string[] => {
+export const parseDoctorSlots = (scheduleText: string, _isAr: boolean): string[] => {
   const parts = (scheduleText || '')
     .split(/[،,|;\n]+/)
     .map((s) => s.trim())
     .filter(Boolean);
-  return parts.length > 0
-    ? parts
-    : isAr
-    ? ['الفترة الصباحية (09:00 - 12:00)', 'الفترة المسائية (04:00 - 08:00)']
-    : ['Morning Shift (09:00 - 12:00)', 'Evening Shift (04:00 - 08:00)'];
+  return parts.length > 0 ? parts : [];
+
 };
 
 interface UseMedicalCenterDataParams {
@@ -133,7 +130,7 @@ export function useMedicalCenterData(params: UseMedicalCenterDataParams) {
   const [phone, setPhone] = useState('');
   const [symptoms, setSymptoms] = useState('');
   const [preferredDoctorId, setPreferredDoctorId] = useState('');
-  const [preferredSlot, setPreferredSlot] = useState('اليوم — الفترة الصباحية (10:00 ص)');
+  const [preferredSlot, setPreferredSlot] = useState('');
   const [lastBookingNote, setLastBookingNote] = useState<string | null>(null);
 
   const [pendingRequests, setPendingRequests] = useState<PendingShamCashRequest[]>([]);

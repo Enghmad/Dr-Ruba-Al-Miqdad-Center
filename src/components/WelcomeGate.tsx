@@ -63,49 +63,6 @@ const API_BASE =
 const FIXED_DEPOSIT_SYP = 100;
 const CENTER_LOGO_IMG = '/center.png';
 
-const FALLBACK_SPECIALTIES: SpecialtyDisplayItem[] = [
-  {
-    id: 'dental',
-    name: { ar: 'طب الأسنان', en: 'Dentistry' },
-    description: {
-      ar: 'علاج الجذور، التركيبات، طب أسنان الأطفال، وتجميل الابتسامة.',
-      en: 'Root canals, prosthetics, pediatric dentistry, and smile aesthetics.',
-    },
-  },
-  {
-    id: 'internal',
-    name: { ar: 'الطب الباطني والداخلية', en: 'Internal Medicine' },
-    description: {
-      ar: 'تشخيص ومتابعة الأمراض الباطنية والسكري والضغط والهضم.',
-      en: 'Diagnosis and follow-up of internal medicine, diabetes, hypertension, and GI.',
-    },
-  },
-  {
-    id: 'cardiology',
-    name: { ar: 'أمراض القلب والشرايين', en: 'Cardiology' },
-    description: {
-      ar: 'تخطيط القلب، الإيكو، ومتابعة ضغط الدم والوقاية القلبية.',
-      en: 'ECG, echo, blood pressure management, and cardiac prevention.',
-    },
-  },
-  {
-    id: 'neurology',
-    name: { ar: 'الأمراض العصبية', en: 'Neurology' },
-    description: {
-      ar: 'علاج الصداع المزمن، الاعتلالات العصبية، واضطرابات التوازن.',
-      en: 'Chronic headache, neuropathies, and balance disorders.',
-    },
-  },
-  {
-    id: 'dermatology',
-    name: { ar: 'الجلدية والتجميل الطبي', en: 'Dermatology & Aesthetics' },
-    description: {
-      ar: 'العناية بالبشرة، علاج التصبغات، والإجراءات التجميلية الآمنة.',
-      en: 'Skin care, pigmentation treatment, and safe aesthetic procedures.',
-    },
-  },
-];
-
 const SPECIALTY_KEYWORDS: Record<string, string[]> = {
   dental: ['dent', 'tooth', 'teeth', 'أسنان', 'اسنان', 'dental'],
   internal: ['intern', 'باطن', 'داخل', 'internal'],
@@ -391,11 +348,10 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
   const isAr = language === 'ar';
 
   const effectiveSpecialties = useMemo<SpecialtyDisplayItem[]>(() => {
-    const source = specialties.length > 0 ? specialties : FALLBACK_SPECIALTIES;
     const uniqueByBucket: SpecialtyDisplayItem[] = [];
     const seenBuckets = new Set<string>();
 
-    for (const s of source) {
+    for (const s of specialties) {
       const bucket = normalizeSpecialtyBucket(s.id, `${s.name?.ar || ''} ${s.name?.en || ''}`);
       if (!seenBuckets.has(bucket)) {
         seenBuckets.add(bucket);
@@ -411,19 +367,9 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
           },
         });
       }
-      if (uniqueByBucket.length === 5) break;
     }
 
-    for (const fb of FALLBACK_SPECIALTIES) {
-      if (uniqueByBucket.length >= 5) break;
-      const bucket = normalizeSpecialtyBucket(fb.id, fb.name.ar);
-      if (!seenBuckets.has(bucket)) {
-        seenBuckets.add(bucket);
-        uniqueByBucket.push(fb);
-      }
-    }
-
-    return uniqueByBucket.slice(0, 5);
+    return uniqueByBucket;
   }, [specialties]);
 
   const getDoctorsForSpecialty = (spec: SpecialtyDisplayItem) => {
@@ -505,8 +451,13 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
   useEffect(() => {
     if (selectedSpecialtyId && selectedSpecialtyId !== bookingSpecialtyId) {
       setBookingSpecialtyId(selectedSpecialtyId);
+    } else if (
+      !bookingSpecialtyId &&
+      effectiveSpecialties.length > 0
+    ) {
+      setBookingSpecialtyId(effectiveSpecialties[0].id);
     }
-  }, [selectedSpecialtyId, bookingSpecialtyId]);
+  }, [selectedSpecialtyId, bookingSpecialtyId, effectiveSpecialties]);
 
   useEffect(() => {
     if (!filteredDoctors.some((d) => d.id === bookingDoctorId)) {
@@ -1179,11 +1130,17 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                           style={inputStyle}
                           className="w-full rounded-xl border px-3 py-2 text-xs font-bold"
                         >
-                          {effectiveSpecialties.map((spec) => (
-                            <option key={spec.id} value={spec.id}>
-                              {spec.name[language]}
+                          {effectiveSpecialties.length === 0 ? (
+                            <option value="">
+                              {isAr ? 'لا توجد تخصصات مضافة' : 'No specialties added'}
                             </option>
-                          ))}
+                          ) : (
+                            effectiveSpecialties.map((spec) => (
+                              <option key={spec.id} value={spec.id}>
+                                {spec.name[language]}
+                              </option>
+                            ))
+                          )}
                         </select>
                       </div>
 
@@ -1200,11 +1157,17 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                           style={inputStyle}
                           className="w-full rounded-xl border px-3 py-2 text-xs font-bold"
                         >
-                          {filteredDoctors.map((doc) => (
-                            <option key={doc.id} value={doc.id}>
-                              {doc.name[language]}
+                          {filteredDoctors.length === 0 ? (
+                            <option value="">
+                              {isAr ? 'لا يوجد أطباء متاحون' : 'No doctors available'}
                             </option>
-                          ))}
+                          ) : (
+                            filteredDoctors.map((doc) => (
+                              <option key={doc.id} value={doc.id}>
+                                {doc.name[language]}
+                              </option>
+                            ))
+                          )}
                         </select>
                       </div>
                     </div>
@@ -1359,7 +1322,9 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                       }}
                       className="rounded-md border px-2 py-0.5 text-[11px] font-extrabold"
                     >
-                      {isAr ? '5 تخصصات' : '5 Specialties'}
+                      {isAr
+                        ? `${effectiveSpecialties.length} تخصصات`
+                        : `${effectiveSpecialties.length} Specialties`}
                     </span>
                   </div>
 
@@ -1367,97 +1332,108 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                     style={{ borderColor: borderCol }}
                     className="divide-y overflow-hidden rounded-lg border"
                   >
-                    {effectiveSpecialties.map((spec, idx) => {
-                      const isSelected = bookingSpecialtyId === spec.id;
-                      const specDoctors = getDoctorsForSpecialty(spec);
-                      return (
-                        <div
-                          key={spec.id}
-                          onClick={() => {
-                            setBookingSpecialtyId(spec.id);
-                            setSelectedSpecialtyId(spec.id);
-                            if (specDoctors[0]) {
-                              setBookingDoctorId(specDoctors[0].id);
-                            }
-                          }}
-                          style={{
-                            backgroundColor: isSelected
-                              ? darkModeActive
-                                ? 'rgba(127, 29, 50, 0.25)'
-                                : '#f9dce2'
-                              : idx % 2 === 0
-                              ? shellBg
-                              : rowTint,
-                            borderColor: borderCol,
-                          }}
-                          className="cursor-pointer p-3 transition"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <div style={{ color: textPrimary }} className="text-xs font-black">
-                              {spec.name[language]}
+                    {effectiveSpecialties.length === 0 ? (
+                      <div
+                        style={{ color: textMuted, backgroundColor: shellBg }}
+                        className="p-6 text-center text-xs font-bold"
+                      >
+                        {isAr
+                          ? 'لا توجد تخصصات مضافة حالياً. يمكنك إضافتها من لوحة الإدارة.'
+                          : 'No specialties added yet. You can add them from the admin panel.'}
+                      </div>
+                    ) : (
+                      effectiveSpecialties.map((spec, idx) => {
+                        const isSelected = bookingSpecialtyId === spec.id;
+                        const specDoctors = getDoctorsForSpecialty(spec);
+                        return (
+                          <div
+                            key={spec.id}
+                            onClick={() => {
+                              setBookingSpecialtyId(spec.id);
+                              setSelectedSpecialtyId(spec.id);
+                              if (specDoctors[0]) {
+                                setBookingDoctorId(specDoctors[0].id);
+                              }
+                            }}
+                            style={{
+                              backgroundColor: isSelected
+                                ? darkModeActive
+                                  ? 'rgba(127, 29, 50, 0.25)'
+                                  : '#f9dce2'
+                                : idx % 2 === 0
+                                ? shellBg
+                                : rowTint,
+                              borderColor: borderCol,
+                            }}
+                            className="cursor-pointer p-3 transition"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div style={{ color: textPrimary }} className="text-xs font-black">
+                                {spec.name[language]}
+                              </div>
+                              <span
+                                style={{
+                                  backgroundColor: isSelected ? midBurgundy : rowTint,
+                                  color: isSelected ? '#ffffff' : textSecondary,
+                                  borderColor: borderCol,
+                                }}
+                                className="rounded border px-2 py-0.5 text-xs font-extrabold"
+                              >
+                                {specDoctors.length} {isAr ? 'أطباء' : 'Doctors'}
+                              </span>
                             </div>
-                            <span
-                              style={{
-                                backgroundColor: isSelected ? midBurgundy : rowTint,
-                                color: isSelected ? '#ffffff' : textSecondary,
-                                borderColor: borderCol,
-                              }}
-                              className="rounded border px-2 py-0.5 text-xs font-extrabold"
-                            >
-                              {specDoctors.length} {isAr ? 'أطباء' : 'Doctors'}
-                            </span>
+                            <p style={{ color: textMuted }} className="mt-1 text-xs font-semibold">
+                              {spec.description[language]}
+                            </p>
+                            {specDoctors.length > 0 && (
+                              <div className="mt-2 flex flex-wrap gap-2">
+                                {specDoctors.map((doc) => {
+                                  const isDocSelected = selectedDoctor?.id === doc.id;
+                                  const docSchedText =
+                                    typeof doc.schedule === 'string'
+                                      ? doc.schedule
+                                      : doc.schedule?.[language] ||
+                                        doc.schedule?.ar ||
+                                        doc.schedule?.en ||
+                                        '';
+                                  return (
+                                    <button
+                                      key={doc.id}
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setBookingSpecialtyId(spec.id);
+                                        setSelectedSpecialtyId(spec.id);
+                                        setBookingDoctorId(doc.id);
+                                      }}
+                                      style={
+                                        isDocSelected
+                                          ? primaryActionBtnStyle
+                                          : {
+                                              backgroundColor: shellBg,
+                                              color: textSecondary,
+                                              borderColor: borderCol,
+                                            }
+                                      }
+                                      className="inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-bold transition"
+                                    >
+                                      <Clock className="h-3.5 w-3.5" />
+                                      <span>{doc.name[language]}</span>
+                                      {docSchedText && (
+                                        <>
+                                          <span>•</span>
+                                          <span>{docSchedText}</span>
+                                        </>
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
                           </div>
-                          <p style={{ color: textMuted }} className="mt-1 text-xs font-semibold">
-                            {spec.description[language]}
-                          </p>
-                          {specDoctors.length > 0 && (
-                            <div className="mt-2 flex flex-wrap gap-2">
-                              {specDoctors.map((doc) => {
-                                const isDocSelected = selectedDoctor?.id === doc.id;
-                                const docSchedText =
-                                  typeof doc.schedule === 'string'
-                                    ? doc.schedule
-                                    : doc.schedule?.[language] ||
-                                      doc.schedule?.ar ||
-                                      doc.schedule?.en ||
-                                      '';
-                                return (
-                                  <button
-                                    key={doc.id}
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setBookingSpecialtyId(spec.id);
-                                      setSelectedSpecialtyId(spec.id);
-                                      setBookingDoctorId(doc.id);
-                                    }}
-                                    style={
-                                      isDocSelected
-                                        ? primaryActionBtnStyle
-                                        : {
-                                            backgroundColor: shellBg,
-                                            color: textSecondary,
-                                            borderColor: borderCol,
-                                          }
-                                    }
-                                    className="inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-bold transition"
-                                  >
-                                    <Clock className="h-3.5 w-3.5" />
-                                    <span>{doc.name[language]}</span>
-                                    {docSchedText && (
-                                      <>
-                                        <span>•</span>
-                                        <span>{docSchedText}</span>
-                                      </>
-                                    )}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
+                        );
+                      })
+                    )}
                   </div>
                 </div>
               </div>

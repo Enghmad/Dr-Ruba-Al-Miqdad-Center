@@ -113,56 +113,14 @@ async function initExtraSchema() {
       vitals_json TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
-
-    CREATE TABLE IF NOT EXISTS audit_logs (
-      id TEXT PRIMARY KEY,
-      actor_username TEXT NOT NULL DEFAULT 'system',
-      actor_role TEXT NOT NULL DEFAULT 'SYSTEM',
-      action TEXT NOT NULL,
-      entity_type TEXT NOT NULL,
-      entity_id TEXT,
-      details TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS app_collections (
-      name TEXT PRIMARY KEY,
-      data_json TEXT NOT NULL,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    )
   `);
 
   await ensureUsersColumns();
   await ensurePatientsColumns();
 }
 
-async function recordAuditLog({
-  actorUsername = 'system',
-  actorRole = 'SYSTEM',
-  action,
-  entityType,
-  entityId = null,
-  details = '',
-}) {
-  try {
-    const logId = `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    await db
-      .prepare(`
-        INSERT INTO audit_logs (id, actor_username, actor_role, action, entity_type, entity_id, details)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `)
-      .run(
-        logId,
-        String(actorUsername || 'system'),
-        String(actorRole || 'SYSTEM'),
-        String(action),
-        String(entityType),
-        entityId ? String(entityId) : null,
-        String(details || '')
-      );
-  } catch (err) {
-    console.error('Audit log error:', err);
-  }
+async function recordAuditLog() {
+  // Disabled: audit_logs table removed
 }
 
 function parseJsonSafe(raw, fallback = undefined) {
@@ -173,6 +131,19 @@ function parseJsonSafe(raw, fallback = undefined) {
     return fallback;
   }
 }
+async function nextSequentialId(tableName, width = 3) {
+  const rows = await db.prepare(`SELECT id FROM ${tableName}`).all();
+  let maxNum = 0;
+  for (const r of rows) {
+    const match = String(r.id || '').match(/^\d+$/);
+    if (match) {
+      const n = Number(match[0]);
+      if (Number.isFinite(n) && n > maxNum) maxNum = n;
+    }
+  }
+  return String(maxNum + 1).padStart(width, '0');
+}
+
 
 async function getPatientsWithVisits() {
   const rows = await db.prepare('SELECT * FROM patients ORDER BY rowid DESC').all();
@@ -221,7 +192,7 @@ async function syncPatientVisitsToTable(patientId, fallbackSpecialtyId, fallback
   for (const v of visits) {
     if (!v || !v.diagnosis) continue;
     await insertVisit.run(
-      String(v.id || `v-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`),
+      String(v.id || (await nextSequentialId('visits'))),
       patientId,
       String(v.specialtyId || fallbackSpecialtyId || 'dentistry'),
       v.doctorId || null,
@@ -252,16 +223,7 @@ app.get('/api/health', (req, res) => {
 });
 
 app.get('/api/audit-logs', async (req, res) => {
-  try {
-    const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
-    const logs = await db
-      .prepare('SELECT * FROM audit_logs ORDER BY rowid DESC LIMIT ?')
-      .all(limit);
-    return res.json({ ok: true, logs });
-  } catch (err) {
-    console.error('Error in GET /api/audit-logs:', err);
-    return res.status(500).json({ ok: false, error: err?.message || 'Audit logs error' });
-  }
+  return res.json({ ok: true, logs: [] });
 });
 
 app.get('/api/auth/admin-status', async (req, res) => {
@@ -305,7 +267,7 @@ app.post('/api/auth/register-admin', async (req, res) => {
       return res.status(409).json({ ok: false, message: 'اسم المستخدم مستخدم مسبقاً' });
     }
 
-    const id = `u-admin-${Date.now()}`;
+    const id = await nextSequentialId('users');
     await db
       .prepare(`
         INSERT INTO users (
@@ -441,7 +403,7 @@ app.post('/api/patients', async (req, res) => {
       return res.status(400).json({ ok: false, error: 'اسم المريض مطلوب' });
     }
 
-    const id = String(body.id || `p-${Date.now()}`);
+    const id = body.id ? String(body.id) : await nextSequentialId('patients');
     const age = Number(body.age) || 0;
     const phone = String(body.phone ?? '').trim();
     const specialtyId = String(body.specialtyId ?? body.specialty_id ?? 'dentistry');
@@ -643,7 +605,7 @@ app.post('/api/financials', async (req, res) => {
       return res.status(400).json({ ok: false, error: 'البيان والمبلغ مطلوبان' });
     }
 
-    const recordId = id || `f-${Date.now()}`;
+    const recordId = id || (await nextSequentialId('financial_records'));
     const recordDate = date || new Date().toISOString().slice(0, 10);
     const specLabel = specialtyName || 'عام';
 
@@ -813,14 +775,14 @@ app.post('/api/users', async (req, res) => {
       });
     }
 
-    const id = `u-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const id = await nextSequentialId('users');
     let resolvedDoctorId = doctorId || null;
     let resolvedStaffId = staffId || null;
     const resolvedSpecialtyId = role === 'DOCTOR' ? specialtyId || 'dentistry' : null;
     const cleanPhone = String(phone || '—').trim() || '—';
 
     if (role === 'DOCTOR') {
-      resolvedDoctorId = resolvedDoctorId || `doc-${Date.now()}`;
+      resolvedDoctorId = resolvedDoctorId || (await nextSequentialId('doctors'));
       await db
         .prepare(`
           INSERT OR REPLACE INTO doctors (
@@ -839,7 +801,7 @@ app.post('/api/users', async (req, res) => {
           cleanPhone
         );
     } else if (role === 'RECEPTIONIST') {
-      resolvedStaffId = resolvedStaffId || `rec-${Date.now()}`;
+      resolvedStaffId = resolvedStaffId || (await nextSequentialId('reception_staff'));
       await db
         .prepare(`
           INSERT OR REPLACE INTO reception_staff (
@@ -855,7 +817,7 @@ app.post('/api/users', async (req, res) => {
           String(shift || 'MORNING')
         );
     } else if (role === 'NURSE') {
-      resolvedStaffId = resolvedStaffId || `nur-${Date.now()}`;
+      resolvedStaffId = resolvedStaffId || (await nextSequentialId('nursing_staff'));
       await db
         .prepare(`
           INSERT OR REPLACE INTO nursing_staff (
@@ -979,48 +941,19 @@ const reservedApiPrefixes = new Set([
 ]);
 
 app.get('/api/:collection', async (req, res) => {
-  try {
-    const col = String(req.params.collection || '').trim();
-    if (!col || reservedApiPrefixes.has(col)) {
-      return res.status(404).json({ ok: false, error: 'Not found' });
-    }
-    const row = await db.prepare('SELECT data_json FROM app_collections WHERE name = ?').get(col);
-    if (!row) {
-      return res.json({ ok: true, data: null });
-    }
-    try {
-      return res.json({ ok: true, data: JSON.parse(row.data_json) });
-    } catch {
-      return res.json({ ok: true, data: null });
-    }
-  } catch (err) {
-    console.error('Error in GET /api/:collection:', err);
-    return res.status(500).json({ ok: false, error: err?.message || 'Collection get error' });
+  const col = String(req.params.collection || '').trim();
+  if (!col || reservedApiPrefixes.has(col)) {
+    return res.status(404).json({ ok: false, error: 'Not found' });
   }
+  return res.json({ ok: true, data: null });
 });
 
 app.post('/api/:collection', async (req, res) => {
-  try {
-    const col = String(req.params.collection || '').trim();
-    if (!col || reservedApiPrefixes.has(col)) {
-      return res.status(404).json({ ok: false, error: 'Not found' });
-    }
-    const payload = req.body && 'data' in req.body ? req.body.data : req.body;
-    await db
-      .prepare(`
-        INSERT INTO app_collections (name, data_json, updated_at)
-        VALUES (?, ?, datetime('now'))
-        ON CONFLICT(name) DO UPDATE SET
-          data_json = excluded.data_json,
-          updated_at = datetime('now')
-      `)
-      .run(col, JSON.stringify(payload ?? null));
-
-    return res.json({ ok: true });
-  } catch (err) {
-    console.error('Error in POST /api/:collection:', err);
-    return res.status(500).json({ ok: false, error: err?.message || 'Collection save error' });
+  const col = String(req.params.collection || '').trim();
+  if (!col || reservedApiPrefixes.has(col)) {
+    return res.status(404).json({ ok: false, error: 'Not found' });
   }
+  return res.json({ ok: true });
 });
 
 app.listen(PORT, () => {

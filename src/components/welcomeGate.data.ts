@@ -34,13 +34,7 @@ export const PATIENT_OPTION: EntryOption = {
   icon: HeartHandshake,
 };
 
-export const FALLBACK_SPECIALTIES: SpecialtyDisplayItem[] = [
-  { id: 'dental', name: { ar: 'طب الأسنان', en: 'Dentistry' }, description: { ar: 'علاج الجذور، التركيبات، طب أسنان الأطفال، وتجميل الابتسامة.', en: 'Root canals, prosthetics, pediatric dentistry, and smile aesthetics.' } },
-  { id: 'internal', name: { ar: 'الطب الباطني والداخلية', en: 'Internal Medicine' }, description: { ar: 'تشخيص ومتابعة الأمراض الباطنية والسكري والضغط والهضم.', en: 'Diagnosis and follow-up of internal medicine, diabetes, hypertension, and GI.' } },
-  { id: 'cardiology', name: { ar: 'أمراض القلب والشرايين', en: 'Cardiology' }, description: { ar: 'تخطيط القلب، الإيكو، ومتابعة ضغط الدم والوقاية القلبية.', en: 'ECG, echo, blood pressure management, and cardiac prevention.' } },
-  { id: 'neurology', name: { ar: 'الأمراض العصبية', en: 'Neurology' }, description: { ar: 'علاج الصداع المزمن، الاعتلالات العصبية، واضطرابات التوازن.', en: 'Chronic headache, neuropathies, and balance disorders.' } },
-  { id: 'dermatology', name: { ar: 'الجلدية والتجميل الطبي', en: 'Dermatology & Aesthetics' }, description: { ar: 'العناية بالبشرة، علاج التصبغات، والإجراءات التجميلية الآمنة.', en: 'Skin care, pigmentation treatment, and safe aesthetic procedures.' } },
-];
+export const FALLBACK_SPECIALTIES: SpecialtyDisplayItem[] = [];
 
 const SPECIALTY_KEYWORDS: Record<string, string[]> = {
   dental: ['dent', 'tooth', 'teeth', 'أسنان', 'اسنان', 'dental'],

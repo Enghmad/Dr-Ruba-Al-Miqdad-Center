@@ -18,8 +18,7 @@ import type { NewWalkInPatientInput } from '../components/ReceptionSection';
 import { INITIAL_SPECIALTIES } from '../data/initialData';
 
 const API_BASE_URL =
-  (import.meta as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL ||
-  'http://localhost:4000';
+  (import.meta as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL || '';
 const PATIENTS_STORAGE_KEY = 'medical_center_patients_v1';
 const SESSION_STORAGE_KEY = 'mc_active_session_v1';
 
@@ -105,6 +104,7 @@ export interface MedicalContextType {
   accounts: UserAccount[];
   auditLogs: AuditLogEntry[];
   refreshAuditLogs: () => Promise<void>;
+  refreshSpecialties: () => Promise<void>;
   registerAdminAccount: (data: {
     username: string;
     password: string;
@@ -132,7 +132,7 @@ export interface MedicalContextType {
   staff: StaffMember[];
   patients: Patient[];
   financials: FinancialRecord[];
-  addSpecialty: (spec: Omit<Specialty, 'id'>) => Promise<Specialty | null>;
+  addSpecialty: (spec: Omit<Specialty, 'id'>) => Promise<Specialty>;
   addDoctor: (doc: Omit<Doctor, 'id'>) => string;
   addStaff: (member: Omit<StaffMember, 'id'>) => void;
   addPatientBooking: (data: {
@@ -376,7 +376,7 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const applyBootstrapPayload = useCallback((data: any) => {
     if (!data?.ok) return;
 
-    if (Array.isArray(data.specialties) && data.specialties.length > 0) {
+    if (Array.isArray(data.specialties)) {
       setSpecialties(
         data.specialties.map((s: any, idx: number) => ({
           id: String(s.id),
@@ -481,6 +481,20 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
       persistPatientsLocal(serverPatients);
     }
   }, []);
+
+  const refreshSpecialties = useCallback(async () => {
+    try {
+      const headers: Record<string, string> = {};
+      if (session?.role) headers['x-user-role'] = session.role;
+      if (session?.username) headers['x-actor-username'] = session.username;
+      const res = await fetch(`${API_BASE_URL}/api/bootstrap`, { headers });
+      if (!res.ok) return;
+      const data = await res.json();
+      applyBootstrapPayload(data);
+    } catch {
+      // تجاهل أخطاء الشبكة المؤقتة
+    }
+  }, [applyBootstrapPayload, session]);
 
   useEffect(() => {
     persistPatientsLocal(patients);
@@ -612,8 +626,8 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
         ok: false,
         error:
           language === 'ar'
-            ? 'تعذر الاتصال بخادم قاعدة البيانات (تأكد من تشغيل backend على المنفذ 4000).'
-            : 'Unable to reach database server (ensure backend is running on port 4000).',
+            ? 'تعذر الاتصال بخادم قاعدة البيانات.'
+            : 'Unable to reach database server.',
       };
     }
   };
@@ -675,8 +689,8 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
         ok: false,
         error:
           language === 'ar'
-            ? 'تعذر الاتصال بخادم قاعدة البيانات (تأكد من تشغيل backend على المنفذ 4000).'
-            : 'Unable to reach database server (ensure backend is running on port 4000).',
+            ? 'تعذر الاتصال بخادم قاعدة البيانات.'
+            : 'Unable to reach database server.',
       };
     }
   };
@@ -767,52 +781,58 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
-  const addSpecialty = async (spec: Omit<Specialty, 'id'>): Promise<Specialty | null> => {
-    if (session?.role !== 'ADMIN') return null;
-
-    const fallbackId = String(specialties.length + 1).padStart(3, '0');
-    const optimistic: Specialty = { ...spec, id: fallbackId };
-
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/specialties`, {
-        method: 'POST',
-        headers: getActorHeaders(),
-        body: JSON.stringify({
-          name_ar: spec.name.ar,
-          name_en: spec.name.en,
-          description_ar: spec.description?.ar || '',
-          description_en: spec.description?.en || '',
-          color_theme: spec.colorTheme || 'teal',
-        }),
-      });
-
-      const data = await res.json().catch(() => ({}));
-      const s = data?.specialty;
-      if (res.ok && s) {
-        const created: Specialty = {
-          id: String(s.id),
-          name: {
-            ar: s.name_ar || spec.name.ar,
-            en: s.name_en || spec.name.en,
-          },
-          description: {
-            ar: s.description_ar || spec.description?.ar || '',
-            en: s.description_en || spec.description?.en || '',
-          },
-          colorTheme: s.color_theme || spec.colorTheme || 'teal',
-          dynamicFields: spec.dynamicFields || { ar: [], en: [] },
-        };
-        setSpecialties((prev) =>
-          prev.some((item) => item.id === created.id) ? prev : [...prev, created]
-        );
-        return created;
-      }
-    } catch {
-      // احتياطي محلي في حال تعذر الوصول للـ API
+  const addSpecialty = async (spec: Omit<Specialty, 'id'>): Promise<Specialty> => {
+    if (session?.role !== 'ADMIN') {
+      throw new Error(
+        language === 'ar'
+          ? 'غير مخوّل لإضافة تخصص طبي.'
+          : 'Unauthorized to add medical specialty.'
+      );
     }
 
-    setSpecialties((prev) => [...prev, optimistic]);
-    return optimistic;
+    const res = await fetch(`${API_BASE_URL}/api/specialties`, {
+      method: 'POST',
+      headers: getActorHeaders(),
+      body: JSON.stringify({
+        name_ar: spec.name.ar,
+        name_en: spec.name.en,
+        description_ar: spec.description?.ar || '',
+        description_en: spec.description?.en || '',
+        color_theme: spec.colorTheme || 'teal',
+      }),
+    });
+
+    const data = await res.json().catch(() => ({}));
+    const s = data?.specialty;
+    if (!res.ok || data?.ok === false || !s) {
+      throw new Error(
+        data?.error ||
+          data?.message ||
+          (language === 'ar'
+            ? `فشل حفظ التخصص في قاعدة البيانات (${res.status}).`
+            : `Failed to save specialty to database (${res.status}).`)
+      );
+    }
+
+    const created: Specialty = {
+      id: String(s.id),
+      name: {
+        ar: s.name_ar || spec.name.ar,
+        en: s.name_en || spec.name.en,
+      },
+      description: {
+        ar: s.description_ar || spec.description?.ar || '',
+        en: s.description_en || spec.description?.en || '',
+      },
+      colorTheme: s.color_theme || spec.colorTheme || 'teal',
+      dynamicFields: spec.dynamicFields || { ar: [], en: [] },
+    };
+
+    setSpecialties((prev) =>
+      prev.some((item) => item.id === created.id) ? prev : [...prev, created]
+    );
+    void refreshAuditLogs();
+    return created;
   };
 
   const addDoctor = (doc: Omit<Doctor, 'id'>): string => {
@@ -1101,6 +1121,7 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
         accounts,
         auditLogs,
         refreshAuditLogs,
+        refreshSpecialties,
         registerAdminAccount,
         loginWithAccount,
         enterAsPatientGuest,

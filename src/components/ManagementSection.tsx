@@ -78,8 +78,8 @@ export interface ManagementSectionProps {
   accSchedule: string;
   onChangeAccSchedule: (val: string) => void;
   onCreateAccount: (e: React.FormEvent) => void;
-  unifiedPeopleList: ManagementPersonItem[];
-  getDoctorFinancialSummary: (docId?: string, docName?: string) => ManagementDoctorFinSummary;
+  unifiedPeopleList?: ManagementPersonItem[];
+  getDoctorFinancialSummary?: (docId?: string, docName?: string) => ManagementDoctorFinSummary;
   editingScheduleKey: string | null;
   draftScheduleValue: string;
   onChangeDraftScheduleValue: (val: string) => void;
@@ -92,6 +92,12 @@ export interface ManagementSectionProps {
 const primaryBtnStyle: React.CSSProperties = {
   background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 55%, #a8324c 100%)',
   color: '#ffffff',
+};
+
+const EMPTY_FIN_SUMMARY: ManagementDoctorFinSummary = {
+  income: 0,
+  costs: 0,
+  net: 0,
 };
 
 export const ManagementSection: React.FC<ManagementSectionProps> = ({
@@ -139,6 +145,13 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
 }) => {
   const isAr = language === 'ar';
   const isDoctorRole = accRole === 'DOCTOR';
+
+  const safePeopleList = Array.isArray(unifiedPeopleList) ? unifiedPeopleList : [];
+  const safeDoctorsList = Array.isArray(activeDoctors) ? activeDoctors : [];
+  const safeSpecialties = Array.isArray(specialties) ? specialties : [];
+  const safeRoles = Array.isArray(staffAccountRoles)
+    ? staffAccountRoles
+    : (['DOCTOR', 'NURSE', 'RECEPTIONIST'] as const);
 
   const darkModeActive =
     typeof isDark === 'boolean'
@@ -218,11 +231,9 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
             className={`${compactInputClasses} w-full shrink-0 text-xs sm:w-60 lg:w-64`}
           >
             <option value="ALL">
-              {isAr
-                ? 'تقرير شامل لكل الأطباء والمركز'
-                : 'All Doctors & Center Report'}
+              {isAr ? 'تقرير شامل لكل الأطباء والمركز' : 'All Doctors & Center Report'}
             </option>
-            {activeDoctors.map((doc) => (
+            {safeDoctorsList.map((doc) => (
               <option key={doc.id} value={doc.id}>
                 {doc.name[language]}
               </option>
@@ -240,9 +251,7 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
           >
             <Download className="h-3.5 w-3.5 shrink-0" />
             <span>
-              {isAr
-                ? 'تحميل التقرير الشهري (PDF)'
-                : 'Download Monthly Report (PDF)'}
+              {isAr ? 'تحميل التقرير الشهري (PDF)' : 'Download Monthly Report (PDF)'}
             </span>
           </button>
         </div>
@@ -297,9 +306,7 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
               onChange={(e) => onChangeAccUsername(e.target.value)}
               onBlur={(e) => onChangeAccUsername(e.target.value.trim().toLowerCase())}
               placeholder={
-                isAr
-                  ? 'اسم المستخدم للدخول (مثال: recept1)'
-                  : 'Login Username (e.g. recept1)'
+                isAr ? 'اسم المستخدم للدخول (مثال: recept1)' : 'Login Username (e.g. recept1)'
               }
               className={compactInputClasses}
             />
@@ -326,9 +333,9 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
               }
               className={compactInputClasses}
             >
-              {staffAccountRoles.map((r) => (
+              {safeRoles.map((r) => (
                 <option key={r} value={r}>
-                  {roleLabels[r][language]}
+                  {roleLabels?.[r]?.[language] || r}
                 </option>
               ))}
             </select>
@@ -339,7 +346,7 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
                 onChange={(e) => onChangeAccSpecialtyId(e.target.value)}
                 className={compactInputClasses}
               >
-                {specialties.map((s) => (
+                {safeSpecialties.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name[language]}
                   </option>
@@ -377,9 +384,11 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
         </form>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {unifiedPeopleList.map((person) => {
+          {safePeopleList.map((person) => {
             const docFin = person.isDoctor
-              ? getDoctorFinancialSummary(person.doctorId, person.name)
+              ? getDoctorFinancialSummary
+                ? getDoctorFinancialSummary(person.doctorId, person.name)
+                : EMPTY_FIN_SUMMARY
               : null;
 
             return (

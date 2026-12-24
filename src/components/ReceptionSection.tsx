@@ -75,11 +75,27 @@ export interface WaitlistEntryItem {
   id: string;
   fullName: string;
   phone: string;
+  age?: number;
+  symptoms?: string;
+  preferredSlot?: string;
   doctorId?: string;
   doctorName: string;
   specialtyId: string;
   note?: string;
   createdAt: string;
+}
+
+export interface WaitlistDepositOffer {
+  entryId: string;
+  doctorId: string;
+  specialtyId: string;
+  suggestedSlots: string[];
+  selectedSlot: string;
+  depositAmountSyp: number;
+  message: string;
+  status: 'DRAFT' | 'SENT' | 'PAID_CONFIRMED';
+  paymentRef?: string;
+  updatedAt: string;
 }
 
 export interface ReceptionSectionProps {
@@ -104,6 +120,12 @@ export interface ReceptionSectionProps {
   onConsumeBookedSlot?: (doctorId: string, slot: string) => void;
   waitlistEntries?: WaitlistEntryItem[];
   onRemoveWaitlistEntry?: (entryId: string) => void;
+  waitlistOffersMap?: Record<string, WaitlistDepositOffer>;
+  onSendWaitlistDepositOffer?: (offer: WaitlistDepositOffer) => void;
+  onConfirmWaitlistDepositAndBook?: (
+    entry: WaitlistEntryItem,
+    offer: WaitlistDepositOffer
+  ) => void;
   pendingBookingRequests?: PendingBookingRequestItem[];
   canConfirmDeposit?: boolean;
   onApproveBookingRequest?: (reqItem: PendingBookingRequestItem) => void;
@@ -111,6 +133,8 @@ export interface ReceptionSectionProps {
 }
 
 type ReplyStatus = NonNullable<ReceptionReplyInfo['status']>;
+
+const WAITLIST_OFFERS_KEY = 'mc_waitlist_deposit_offers_v1';
 
 const primaryBtnStyle: React.CSSProperties = {
   background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 55%, #a8324c 100%)',
@@ -159,10 +183,7 @@ const isDoctorDisabled = (status?: string) => {
 const extractDoctorDefaultSlots = (doc: ReceptionDoctorOption, lang: 'ar' | 'en'): string[] => {
   if (Array.isArray(doc.slots) && doc.slots.length > 0) return doc.slots.filter(Boolean);
   const raw = getDoctorRawSchedule(doc, lang).trim();
-  if (!raw) {
-  return [];
-}
-
+  if (!raw) return [];
   const parts = raw
     .split(/[،,|;\n]+/)
     .map((i) => i.trim())
@@ -223,6 +244,9 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
   onConsumeBookedSlot,
   waitlistEntries = [],
   onRemoveWaitlistEntry,
+  waitlistOffersMap,
+  onSendWaitlistDepositOffer,
+  onConfirmWaitlistDepositAndBook,
   pendingBookingRequests = [],
   canConfirmDeposit = true,
   onApproveBookingRequest,
@@ -284,6 +308,72 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
   const [replyDraftText, setReplyDraftText] = useState('');
   const [replyDraftSlot, setReplyDraftSlot] = useState('');
   const [replyDraftType, setReplyDraftType] = useState<ReplyStatus>('CAN_COME_NOW');
+
+  const [localOffers, setLocalOffers] = useState<Record<string, WaitlistDepositOffer>>(() => {
+    try {
+      const saved = sessionStorage.getItem(WAITLIST_OFFERS_KEY);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+  const effectiveOffers = waitlistOffersMap || localOffers;
+
+  const [editingWaitlistId, setEditingWaitlistId] = useState<string | null>(null);
+  const [offerDoctorId, setOfferDoctorId] = useState<string>(doctors[0]?.id || '');
+  const [offerSlot, setOfferSlot] = useState<string>('');
+  const [offerDepositAmount, setOfferDepositAmount] = useState<string>('100');
+  const [offerMessage, setOfferMessage] = useState<string>('');
+  const [paymentRefInput, setPaymentRefInput] = useState<string>('');
+  const [waitlistFeedback, setWaitlistFeedback] = useState<string | null>(null);
+
+  const saveOfferState = (offer: WaitlistDepositOffer) => {
+    setLocalOffers((prev) => {
+      const next = { ...prev, [offer.entryId]: offer };
+      try {
+        sessionStorage.setItem(WAITLIST_OFFERS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+    onSendWaitlistDepositOffer?.(offer);
+  };
+
+  const getDoctorSlotsForOffer = (docId: string): string[] => {
+    const doc = doctors.find((d) => d.id === docId);
+    if (!doc) return [];
+    const customSlots = doctorAvailableSlotsMap?.[docId] || localSlotsMap[docId];
+    if (Array.isArray(customSlots) && customSlots.length > 0) return customSlots;
+    const defaultSlots = extractDoctorDefaultSlots(doc, language);
+    if (defaultSlots.length > 0) return defaultSlots;
+    return ['10:00 ص', '11:30 ص', '01:00 م', '03:00 م'];
+  };
+
+  const openEditWaitlistOffer = (entry: WaitlistEntryItem) => {
+    const existing = effectiveOffers[entry.id];
+    const defaultDocId =
+      existing?.doctorId ||
+      entry.doctorId ||
+      doctors.find((d) => d.specialtyId === entry.specialtyId)?.id ||
+      doctors[0]?.id ||
+      '';
+    const slots = getDoctorSlotsForOffer(defaultDocId);
+    const defaultSlot = existing?.selectedSlot || slots[0] || entry.preferredSlot || 'اليوم';
+    const defaultMsg =
+      existing?.message ||
+      (isAr
+        ? `مرحباً ${entry.fullName}، بعد دفع العربون يتم تثبيت الحجز حسب مواعيد الدكتور المقربة إلى اختيارك (${defaultSlot}).`
+        : `Hello ${entry.fullName}, after paying the deposit your booking will be confirmed using the doctor's slot closest to your choice (${defaultSlot}).`);
+
+    setEditingWaitlistId(entry.id);
+    setOfferDoctorId(defaultDocId);
+    setOfferSlot(defaultSlot);
+    setOfferDepositAmount(String(existing?.depositAmountSyp || 100));
+    setOfferMessage(defaultMsg);
+    setPaymentRefInput(existing?.paymentRef || '');
+    setWaitlistFeedback(null);
+  };
 
   const filteredPatients = useMemo(() => {
     const q = normalizeSearchText(searchQuery);
@@ -746,8 +836,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                             darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                           }`}
                         >
-                          {reqItem.preferredSlot} • {reqItem.depositAmount}{' '}
-                          {currencyLabel('SYP')}
+                          {reqItem.preferredSlot} • {reqItem.depositAmount} {currencyLabel('SYP')}
                         </div>
                       </div>
                       <span
@@ -1023,44 +1112,303 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
 
         {waitlistEntries.length > 0 && (
           <div className={`mb-5 space-y-2.5 p-4 text-xs ${subCardClasses}`}>
-            <div className="flex items-center gap-2">
-              <Users
-                className={`h-4 w-4 ${darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'}`}
-              />
-              <h3 className="text-xs font-black">
-                {isAr
-                  ? `قائمة الانتظار (Waitlist) (${waitlistEntries.length})`
-                  : `Waitlist (${waitlistEntries.length})`}
-              </h3>
-            </div>
-            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-              {waitlistEntries.map((w) => (
-                <div
-                  key={w.id}
-                  className={`flex items-start justify-between gap-2 rounded-xl border p-3 ${
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Users
+                  className={`h-4 w-4 ${darkModeActive ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'}`}
+                />
+                <h3 className="text-xs font-black">
+                  {isAr
+                    ? `قائمة الانتظار (Waitlist) (${waitlistEntries.length})`
+                    : `Waitlist (${waitlistEntries.length})`}
+                </h3>
+              </div>
+              {waitlistFeedback && (
+                <span
+                  className={`rounded-lg border px-2.5 py-0.5 text-[11px] font-black ${
                     darkModeActive
-                      ? 'border-[#262626] bg-[#121212] text-white'
-                      : 'border-[#e3a7b5] bg-white text-[#3b0814]'
+                      ? 'border-emerald-500/40 bg-emerald-950/50 text-emerald-200'
+                      : 'border-emerald-300 bg-emerald-50 text-emerald-900'
                   }`}
                 >
-                  <div>
-                    <div className="font-black">{w.fullName}</div>
-                    <div className="mt-0.5 text-[11px] font-semibold">
-                      {w.phone || '-'} • {w.doctorName}
+                  {waitlistFeedback}
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {waitlistEntries.map((entry) => {
+                const offer = effectiveOffers[entry.id];
+                const isEditing = editingWaitlistId === entry.id;
+                const slotsForSelectedDoc = getDoctorSlotsForOffer(offerDoctorId);
+
+                return (
+                  <div
+                    key={entry.id}
+                    className={`flex flex-col justify-between gap-2.5 rounded-xl border p-3.5 ${
+                      darkModeActive
+                        ? 'border-[#262626] bg-[#121212] text-white'
+                        : 'border-[#e3a7b5] bg-white text-[#3b0814]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-sm font-black">{entry.fullName}</div>
+                        <div className="mt-0.5 text-[11px] font-semibold">
+                          {entry.phone || '-'} • {entry.doctorName}
+                          {entry.preferredSlot ? ` • ${entry.preferredSlot}` : ''}
+                        </div>
+                        {entry.note && <div className="mt-1 text-[11px] font-bold">{entry.note}</div>}
+
+                        {offer && (
+                          <div className="mt-2 space-y-1 rounded-lg border border-[#d89aa8]/45 bg-[#7f1d32]/10 p-2 text-[11px]">
+                            <div className="flex flex-wrap items-center gap-1.5 font-black">
+                              <span className="rounded bg-[#7f1d32] px-2 py-0.5 text-[10px] text-white">
+                                {offer.status === 'PAID_CONFIRMED'
+                                  ? isAr
+                                    ? 'تم دفع العربون وتثبيت الحجز'
+                                    : 'Deposit Paid & Confirmed'
+                                  : offer.status === 'SENT'
+                                  ? isAr
+                                    ? `تم إرسال طلب العربون (${offer.selectedSlot})`
+                                    : `Deposit Offer Sent (${offer.selectedSlot})`
+                                  : isAr
+                                  ? 'مسودة عربون'
+                                  : 'Draft'}
+                              </span>
+                              {offer.depositAmountSyp > 0 && (
+                                <span>
+                                  {offer.depositAmountSyp} {currencyLabel('SYP')}
+                                </span>
+                              )}
+                            </div>
+                            {offer.message && (
+                              <div className="font-semibold wrap-break-word">{offer.message}</div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            isEditing ? setEditingWaitlistId(null) : openEditWaitlistOffer(entry)
+                          }
+                          className="rounded-lg border border-[#a8324c] px-2.5 py-1 text-[11px] font-black hover:bg-[#a8324c]/15 transition"
+                        >
+                          {isEditing
+                            ? isAr
+                              ? 'إغلاق'
+                              : 'Close'
+                            : isAr
+                            ? 'تعديل وإرسال عربون'
+                            : 'Edit & Send Deposit'}
+                        </button>
+                        {onRemoveWaitlistEntry && (
+                          <button
+                            type="button"
+                            onClick={() => onRemoveWaitlistEntry(entry.id)}
+                            className="rounded-lg border border-[#d89aa8] px-2.5 py-1 text-[11px] font-black dark:border-[#262626]"
+                          >
+                            {isAr ? 'إزالة' : 'Remove'}
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    {w.note && <div className="mt-1 text-[11px] font-bold">{w.note}</div>}
+
+                    {isEditing && (
+                      <div className="space-y-2.5 rounded-xl border border-[#a8324c]/45 bg-[#fdf2f4]/60 p-3 dark:bg-[#171717]">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                          <div>
+                            <label className="mb-1 block text-[11px] font-black">
+                              {isAr ? 'الدكتور' : 'Doctor'}
+                            </label>
+                            <select
+                              value={offerDoctorId}
+                              onChange={(e) => {
+                                const nextDocId = e.target.value;
+                                setOfferDoctorId(nextDocId);
+                                const nextSlots = getDoctorSlotsForOffer(nextDocId);
+                                setOfferSlot(nextSlots[0] || '');
+                              }}
+                              className={compactInputClasses}
+                            >
+                              {doctors.map((d) => (
+                                <option key={d.id} value={d.id}>
+                                  {getDoctorLabel(d, language)}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="mb-1 block text-[11px] font-black">
+                              {isAr ? 'الموعد المقرب من اختياره' : 'Closest Slot'}
+                            </label>
+                            <select
+                              value={offerSlot}
+                              onChange={(e) => setOfferSlot(e.target.value)}
+                              className={compactInputClasses}
+                            >
+                              {slotsForSelectedDoc.map((s) => (
+                                <option key={s} value={s}>
+                                  {s}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="mb-1 block text-[11px] font-black">
+                              {isAr ? 'مبلغ العربون' : 'Deposit Amount'}
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              value={offerDepositAmount}
+                              onChange={(e) => setOfferDepositAmount(e.target.value)}
+                              className={compactInputClasses}
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-[11px] font-black">
+                            {isAr ? 'رسالة العربون للمريض' : 'Deposit Message'}
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={offerMessage}
+                            onChange={(e) => setOfferMessage(e.target.value)}
+                            className={compactInputClasses}
+                          />
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const docObj = doctors.find((d) => d.id === offerDoctorId);
+                              const chosenSlot = offerSlot || entry.preferredSlot || 'اليوم';
+                              const payload: WaitlistDepositOffer = {
+                                entryId: entry.id,
+                                doctorId: offerDoctorId,
+                                specialtyId: docObj?.specialtyId || entry.specialtyId || 'dentistry',
+                                suggestedSlots: slotsForSelectedDoc,
+                                selectedSlot: chosenSlot,
+                                depositAmountSyp: Number(offerDepositAmount) || 0,
+                                message: offerMessage.trim(),
+                                status: 'SENT',
+                                updatedAt: new Date().toISOString(),
+                              };
+                              saveOfferState(payload);
+                              setWaitlistFeedback(
+                                isAr
+                                  ? `تم إرسال رسالة العربون إلى ${entry.fullName}.`
+                                  : `Deposit offer sent to ${entry.fullName}.`
+                              );
+                            }}
+                            style={primaryBtnStyle}
+                            className="rounded-lg px-3 py-1.5 text-[11px] font-black hover:brightness-105 transition"
+                          >
+                            {isAr ? 'إرسال الرسالة للمريض' : 'Send Offer'}
+                          </button>
+
+                          <input
+                            type="text"
+                            value={paymentRefInput}
+                            onChange={(e) => setPaymentRefInput(e.target.value)}
+                            placeholder={
+                              isAr ? 'رقم إشعار الدفع (اختياري)' : 'Payment ref (optional)'
+                            }
+                            className={`${compactInputClasses} max-w-200px`}
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const docObj = doctors.find((d) => d.id === offerDoctorId);
+                              const chosenSlot = offerSlot || entry.preferredSlot || 'اليوم';
+                              const confirmedOffer: WaitlistDepositOffer = {
+                                entryId: entry.id,
+                                doctorId: offerDoctorId,
+                                specialtyId: docObj?.specialtyId || entry.specialtyId || 'dentistry',
+                                suggestedSlots: slotsForSelectedDoc,
+                                selectedSlot: chosenSlot,
+                                depositAmountSyp: Number(offerDepositAmount) || 0,
+                                message:
+                                  offerMessage.trim() ||
+                                  (isAr
+                                    ? `تم دفع العربون وتثبيت الحجز على الموعد (${chosenSlot}).`
+                                    : `Deposit paid and booking confirmed for (${chosenSlot}).`),
+                                status: 'PAID_CONFIRMED',
+                                paymentRef: paymentRefInput.trim() || undefined,
+                                updatedAt: new Date().toISOString(),
+                              };
+                              saveOfferState(confirmedOffer);
+
+                              if (onConfirmWaitlistDepositAndBook) {
+                                onConfirmWaitlistDepositAndBook(entry, confirmedOffer);
+                              } else if (onRegisterWalkInPatient) {
+                                const created = onRegisterWalkInPatient({
+                                  fullName: entry.fullName,
+                                  age: Number(entry.age) || 25,
+                                  phone: entry.phone,
+                                  specialtyId:
+                                    docObj?.specialtyId || entry.specialtyId || defaultSpecialtyId,
+                                  doctorId: offerDoctorId,
+                                  appointmentSlot: chosenSlot,
+                                  receptionReply: {
+                                    message: confirmedOffer.message,
+                                    suggestedSlot: chosenSlot,
+                                    status: 'CONFIRMED',
+                                    updatedAt: nowClock(),
+                                  },
+                                  symptoms:
+                                    entry.symptoms ||
+                                    entry.note ||
+                                    (isAr
+                                      ? 'تثبيت من قائمة الانتظار بعد دفع العربون'
+                                      : 'Confirmed from waitlist after deposit'),
+                                  journeyStage: 'BOOKED',
+                                  depositConfirmed: true,
+                                  depositAmount: confirmedOffer.depositAmountSyp || 100,
+                                });
+                                if (offerDoctorId && chosenSlot) {
+                                  const currentSlots = getDoctorSlotsForOffer(offerDoctorId);
+                                  setDoctorSlots(
+                                    offerDoctorId,
+                                    currentSlots.filter((s) => s !== chosenSlot)
+                                  );
+                                  onConsumeBookedSlot?.(offerDoctorId, chosenSlot);
+                                }
+                                onReplyToPatient?.(created.id, {
+                                  message: confirmedOffer.message,
+                                  suggestedSlot: chosenSlot,
+                                  status: 'CONFIRMED',
+                                  updatedAt: nowClock(),
+                                });
+                                onRemoveWaitlistEntry?.(entry.id);
+                              }
+
+                              setEditingWaitlistId(null);
+                              setWaitlistFeedback(
+                                isAr
+                                  ? `تم تأكيد العربون وتثبيت حجز ${entry.fullName} على الموعد (${chosenSlot}).`
+                                  : `Deposit confirmed and booking locked for ${entry.fullName} (${chosenSlot}).`
+                              );
+                            }}
+                            className="rounded-lg bg-emerald-700 px-3 py-1.5 text-[11px] font-black text-white hover:brightness-110 transition"
+                          >
+                            {isAr ? 'تأكيد دفع العربون وتثبيت الحجز' : 'Confirm Deposit & Book'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  {onRemoveWaitlistEntry && (
-                    <button
-                      type="button"
-                      onClick={() => onRemoveWaitlistEntry(w.id)}
-                      className="rounded-lg border border-[#d89aa8] px-2 py-1 text-[11px] font-black dark:border-[#262626]"
-                    >
-                      {isAr ? 'إزالة' : 'Remove'}
-                    </button>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -1466,7 +1814,6 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
           </div>
         )}
 
-        {/* شريط البحث الفوري بالاسم والفلترة */}
         <div
           className={`mb-4 flex flex-col gap-2.5 p-3 text-xs sm:flex-row sm:items-center sm:justify-between ${subCardClasses}`}
         >
@@ -1534,7 +1881,6 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
           </div>
         </div>
 
-        {/* قائمة بأسماء المرضى + بطاقة المريض المحدد فقط */}
         {filteredPatients.length === 0 ? (
           <div
             className={`rounded-xl border p-6 text-center text-xs font-black ${subCardClasses}`}
@@ -1549,7 +1895,9 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
               className={`max-h-115 overflow-y-auto p-2.5 text-xs lg:col-span-5 ${subCardClasses}`}
             >
               <div className="mb-2 px-2 text-[11px] font-black opacity-80">
-                {isAr ? 'قائمة أسماء المرضى (اضغط لعرض البطاقة):' : 'Patient Names (Click to view):'}
+                {isAr
+                  ? 'قائمة أسماء المرضى (اضغط لعرض البطاقة):'
+                  : 'Patient Names (Click to view):'}
               </div>
               <div className="divide-y divide-[#e3a7b5]/50 dark:divide-[#262626]">
                 {filteredPatients.map((pt) => {
@@ -1757,19 +2105,15 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                               placeholder={
                                 isAr
                                   ? 'اكتب رد الاستقبال للمريض...'
-                                  : 'Write reception reply for patient...'
+                                  : 'Write reception reply to patient...'
                               }
                               className={compactInputClasses}
                             />
-                            <div className="flex justify-end gap-1.5">
+                            <div className="flex justify-end gap-2">
                               <button
                                 type="button"
                                 onClick={() => setActiveReplyPatientId(null)}
-                                className={`rounded-lg border px-2.5 py-1 text-[11px] font-black transition ${
-                                  darkModeActive
-                                    ? 'border-[#262626] bg-[#171717] text-white hover:bg-[#240b12]'
-                                    : 'border-[#d89aa8] bg-white text-[#4a0e1c] hover:bg-[#fdf2f4]'
-                                }`}
+                                className="rounded-lg border border-[#d89aa8] px-2.5 py-1 text-[11px] font-black dark:border-[#262626]"
                               >
                                 {isAr ? 'إلغاء' : 'Cancel'}
                               </button>
@@ -1777,7 +2121,7 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                                 type="button"
                                 onClick={() => handleSavePatientReply(pt.id)}
                                 style={primaryBtnStyle}
-                                className="rounded-lg px-3 py-1 text-[11px] font-black text-white hover:opacity-95 transition"
+                                className="rounded-lg px-3 py-1 text-[11px] font-black hover:brightness-105 transition"
                               >
                                 {isAr ? 'إرسال الرد' : 'Send Reply'}
                               </button>
@@ -1795,32 +2139,34 @@ export const ReceptionSection: React.FC<ReceptionSectionProps> = ({
                               <span>{isAr ? 'عرض الرحلة' : 'View Journey'}</span>
                             </button>
 
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const existing = getPatientReply(pt);
-                                setActiveReplyPatientId(pt.id);
-                                setReplyDraftType(existing?.status || 'CAN_COME_NOW');
-                                setReplyDraftSlot(existing?.suggestedSlot || ptSlot || '');
-                                setReplyDraftText(existing?.message || '');
-                              }}
-                              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-black transition ${
-                                darkModeActive
-                                  ? 'border-[#d89aa8]/45 bg-[#121212] text-[#f9dce2] hover:bg-[#240b12]'
-                                  : 'border-[#d89aa8] bg-[#fdf2f4] text-[#4a0e1c] hover:bg-[#f9dce2]'
-                              }`}
-                            >
-                              <MessageSquareReply className="h-3.5 w-3.5" />
-                              <span>
-                                {ptReply
-                                  ? isAr
-                                    ? 'تعديل الرد'
-                                    : 'Edit Reply'
-                                  : isAr
-                                  ? 'رد / وقت'
-                                  : 'Reply / Time'}
-                              </span>
-                            </button>
+                            {onReplyToPatient && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const existing = getPatientReply(pt);
+                                  setActiveReplyPatientId(pt.id);
+                                  setReplyDraftType(existing?.status || 'CAN_COME_NOW');
+                                  setReplyDraftSlot(existing?.suggestedSlot || ptSlot || '');
+                                  setReplyDraftText(existing?.message || '');
+                                }}
+                                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-black transition ${
+                                  darkModeActive
+                                    ? 'border-[#d89aa8]/45 bg-[#121212] text-[#f9dce2] hover:bg-[#240b12]'
+                                    : 'border-[#d89aa8] bg-[#fdf2f4] text-[#4a0e1c] hover:bg-[#f9dce2]'
+                                }`}
+                              >
+                                <MessageSquareReply className="h-3.5 w-3.5" />
+                                <span>
+                                  {ptReply
+                                    ? isAr
+                                      ? 'تعديل الرد'
+                                      : 'Edit Reply'
+                                    : isAr
+                                    ? 'رد / وقت'
+                                    : 'Reply / Time'}
+                                </span>
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>

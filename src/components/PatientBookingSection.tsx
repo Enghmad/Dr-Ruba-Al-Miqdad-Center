@@ -31,6 +31,19 @@ export interface PatientReceptionReply {
   updatedAt?: string;
 }
 
+export interface WaitlistDepositOfferInfo {
+  entryId: string;
+  doctorId: string;
+  specialtyId: string;
+  suggestedSlots: string[];
+  selectedSlot: string;
+  depositAmountSyp: number;
+  message: string;
+  status: 'DRAFT' | 'SENT' | 'PAID_CONFIRMED';
+  paymentRef?: string;
+  updatedAt: string;
+}
+
 export interface PendingBookingRequestItem {
   requestId: string;
   fullName: string;
@@ -73,6 +86,8 @@ export interface PatientBookingSectionProps {
   onCopyAccountId: () => void;
   currencyLabel: (curr: 'SYP' | 'USD') => string;
   lastBookingNote: string | null;
+  waitlistDepositOffer?: WaitlistDepositOfferInfo | null;
+  onSubmitWaitlistPaymentRef?: (offer: WaitlistDepositOfferInfo, paymentRef: string) => void;
   fullName: string;
   onChangeFullName: (val: string) => void;
   age: string;
@@ -134,15 +149,15 @@ const getDoctorScheduleSlots = (
     return externalSlots.filter(Boolean);
   }
   if (!doc) {
-  return [];
-}
-if (Array.isArray(doc.slots)) {
-  return doc.slots.filter(Boolean);
-}
-const raw = getDoctorScheduleText(doc, lang).trim();
-if (!raw) {
-  return [];
-}
+    return [];
+  }
+  if (Array.isArray(doc.slots)) {
+    return doc.slots.filter(Boolean);
+  }
+  const raw = getDoctorScheduleText(doc, lang).trim();
+  if (!raw) {
+    return [];
+  }
 
   const parts = raw
     .split(/[،,|;\n]+/)
@@ -167,6 +182,8 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
   onCopyAccountId,
   currencyLabel,
   lastBookingNote,
+  waitlistDepositOffer,
+  onSubmitWaitlistPaymentRef,
   fullName,
   onChangeFullName,
   age,
@@ -196,6 +213,17 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
   const [waitlistName, setWaitlistName] = useState('');
   const [waitlistPhone, setWaitlistPhone] = useState('');
   const [waitlistNote, setWaitlistNote] = useState('');
+  const [paymentRefInput, setPaymentRefInput] = useState('');
+  const [paymentRefSentNotice, setPaymentRefSentNotice] = useState(false);
+
+  useEffect(() => {
+    if (waitlistDepositOffer?.paymentRef) {
+      setPaymentRefInput(waitlistDepositOffer.paymentRef);
+    } else {
+      setPaymentRefInput('');
+    }
+    setPaymentRefSentNotice(false);
+  }, [waitlistDepositOffer?.paymentRef, waitlistDepositOffer?.entryId]);
 
   const darkModeActive =
     typeof isDark === 'boolean'
@@ -258,6 +286,7 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
   const resolvedPatientSlot =
     currentPatientSlot ||
     resolvedPatientReply?.suggestedSlot ||
+    waitlistDepositOffer?.selectedSlot ||
     (
       currentPatientRecord as unknown as {
         appointmentSlot?: string;
@@ -362,6 +391,107 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
       </div>
 
       <div className="p-5 sm:p-6">
+        {waitlistDepositOffer && (
+          <div
+            className={`mb-5 rounded-xl border p-4 text-xs ${
+              darkModeActive
+                ? 'border-[#d89aa8]/60 bg-[#240b12] text-[#f9dce2]'
+                : 'border-[#7f1d32] bg-[#fdf2f4] text-[#4a0e1c]'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 font-black">
+              <span className="inline-flex items-center gap-1.5">
+                <MessageSquareReply className="h-4 w-4 shrink-0" />
+                {isAr
+                  ? 'رسالة العربون وتثبيت الحجز من الاستقبال'
+                  : 'Reception Deposit & Booking Offer'}
+              </span>
+              <span className="rounded-md bg-[#7f1d32] px-2.5 py-0.5 text-[11px] text-white">
+                {waitlistDepositOffer.status === 'PAID_CONFIRMED'
+                  ? isAr
+                    ? 'تم تأكيد العربون'
+                    : 'Deposit Confirmed'
+                  : isAr
+                  ? 'بانتظار دفع العربون'
+                  : 'Awaiting Deposit'}
+              </span>
+            </div>
+            <p className="mt-2 font-bold leading-relaxed">{waitlistDepositOffer.message}</p>
+            <div className="mt-2 flex flex-wrap gap-3 text-[11px] font-black opacity-95">
+              <span>
+                {isAr ? 'الموعد المقترح:' : 'Suggested Slot:'}{' '}
+                {waitlistDepositOffer.selectedSlot}
+              </span>
+              {waitlistDepositOffer.depositAmountSyp > 0 && (
+                <span>
+                  {isAr ? 'العربون:' : 'Deposit:'} {waitlistDepositOffer.depositAmountSyp}{' '}
+                  {currencyLabel('SYP')}
+                </span>
+              )}
+              {waitlistDepositOffer.updatedAt && (
+                <span>
+                  {isAr ? 'التحديث:' : 'Updated:'} {waitlistDepositOffer.updatedAt}
+                </span>
+              )}
+            </div>
+
+            {waitlistDepositOffer.status !== 'PAID_CONFIRMED' && onSubmitWaitlistPaymentRef && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!paymentRefInput.trim()) return;
+                  onSubmitWaitlistPaymentRef(waitlistDepositOffer, paymentRefInput.trim());
+                  setPaymentRefSentNotice(true);
+                }}
+                className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center"
+              >
+                <input
+                  type="text"
+                  required
+                  value={paymentRefInput}
+                  onChange={(e) => {
+                    setPaymentRefInput(e.target.value);
+                    setPaymentRefSentNotice(false);
+                  }}
+                  placeholder={
+                    isAr
+                      ? 'أدخل رقم إشعار الدفع أو رقم عملية شام كاش...'
+                      : 'Enter ShamCash payment / transaction ref...'
+                  }
+                  className={inputClasses}
+                />
+                <button
+                  type="submit"
+                  style={burgundyBtnStyle}
+                  className="shrink-0 rounded-xl px-4 py-2 text-xs font-black hover:brightness-105 transition"
+                >
+                  {isAr ? 'إرسال رقم الإشعار' : 'Submit Ref'}
+                </button>
+              </form>
+            )}
+
+            {(paymentRefSentNotice || waitlistDepositOffer.paymentRef) && (
+              <div className="mt-2 text-[11px] font-black">
+                {waitlistDepositOffer.status === 'PAID_CONFIRMED'
+                  ? isAr
+                    ? `تم تأكيد الدفع وتثبيت الحجز (رقم الإشعار: ${
+                        waitlistDepositOffer.paymentRef || paymentRefInput
+                      }).`
+                    : `Payment confirmed & booking locked (Ref: ${
+                        waitlistDepositOffer.paymentRef || paymentRefInput
+                      }).`
+                  : isAr
+                  ? `تم إرسال رقم الإشعار إلى الاستقبال (${
+                      waitlistDepositOffer.paymentRef || paymentRefInput
+                    }) — بانتظار تثبيت الحجز.`
+                  : `Ref sent to reception (${
+                      waitlistDepositOffer.paymentRef || paymentRefInput
+                    }) — awaiting confirmation.`}
+              </div>
+            )}
+          </div>
+        )}
+
         {lastBookingNote && (
           <div
             className={`mb-5 rounded-xl border p-3.5 text-xs font-extrabold leading-relaxed ${
@@ -770,7 +900,7 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
                     : 'border-[#d89aa8] bg-[#fdf2f4] text-[#3b0814]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2 font-black">
+                <div className="flex flex-wrap items-center justify-between gap-2 font-black">
                   <span className="truncate">
                     {isAr ? 'ملفي الطبي:' : 'My Patient File:'}{' '}
                     <button
@@ -783,15 +913,17 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
                       {currentPatientRecord.fullName}
                     </button>
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => onOpenPatientReport(currentPatientRecord.id)}
-                    style={burgundyBtnStyle}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-black hover:brightness-105 transition"
-                  >
-                    <Route className="h-3 w-3" />
-                    <span>{isAr ? 'تقرير رحلتي' : 'My Journey'}</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onOpenPatientReport(currentPatientRecord.id)}
+                      style={burgundyBtnStyle}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-black hover:brightness-105 transition"
+                    >
+                      <Route className="h-3 w-3" />
+                      <span>{isAr ? 'تقرير رحلتي' : 'My Journey'}</span>
+                    </button>
+                  </div>
                 </div>
                 <div
                   className={`font-bold ${

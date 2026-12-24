@@ -3,6 +3,7 @@ import { FileText, Clock, BellRing, X, Timer } from 'lucide-react';
 import type { UserRole, Patient } from '../types/medical';
 import { useMedical } from '../context/MedicalContext';
 import { useMedicalCenterData, parseDoctorSlots } from '../hooks/useMedicalCenterData';
+import { useBackNavigation } from '../hooks/useBackNavigation';
 import { CENTER_INFO } from '../data/initialData';
 import { WelcomeGate } from './WelcomeGate';
 import { AppHeader } from './AppHeader';
@@ -76,7 +77,6 @@ export const MedicalCenterApp: React.FC = () => {
     staff,
     patients,
     financials,
-   
     addDoctor,
     addStaff,
     updatePatientStage,
@@ -86,8 +86,6 @@ export const MedicalCenterApp: React.FC = () => {
     registerWalkInPatient,
     deletePatientRecord,
   } = ctx;
-
- 
 
   const isAr = language === 'ar';
   const isEmergency = clinicalContext === 'EMERGENCY';
@@ -175,6 +173,39 @@ export const MedicalCenterApp: React.FC = () => {
   const [selectedPatientReportId, setSelectedPatientReportId] = useState<string | null>(null);
   const [docExtraFieldTitle, setDocExtraFieldTitle] = useState('');
   const [docExtraFieldValue, setDocExtraFieldValue] = useState('');
+
+  const handleLogoutEverywhere = () => {
+    try {
+      sessionStorage.removeItem('selected_portal_role');
+    } catch {
+      // ignore
+    }
+    logoutToWelcome();
+  };
+
+  const hasOpenOverlay = Boolean(
+    selectedProfileCard || selectedPatientReportId || emergencyNotice
+  );
+
+  const closeTopOverlay = () => {
+    if (selectedProfileCard) {
+      setSelectedProfileCard(null);
+      return;
+    }
+    if (selectedPatientReportId) {
+      setSelectedPatientReportId(null);
+      return;
+    }
+    if (emergencyNotice) {
+      setEmergencyNotice(null);
+    }
+  };
+
+  const { showExitConfirm, cancelExit, confirmExit } = useBackNavigation({
+    hasOpenOverlay,
+    closeTopOverlay,
+    onConfirmExit: handleLogoutEverywhere,
+  });
 
   const [docFinStatement, setDocFinStatement] = useState('');
   const [docFinAmount, setDocFinAmount] = useState('');
@@ -405,14 +436,7 @@ export const MedicalCenterApp: React.FC = () => {
           }}
           onToggleTheme={toggleTheme}
           onToggleLanguage={toggleLanguage}
-          onLogout={() => {
-            try {
-              sessionStorage.removeItem('selected_portal_role');
-            } catch {
-              // ignore
-            }
-            logoutToWelcome();
-          }}
+          onLogout={handleLogoutEverywhere}
         />
 
         <main className="mx-auto w-full max-w-7xl min-w-0 space-y-3 px-2.5 py-3 sm:space-y-4 sm:px-6 sm:py-4">
@@ -850,8 +874,6 @@ export const MedicalCenterApp: React.FC = () => {
               staffAccountRoles={STAFF_ACCOUNT_ROLES}
               specialties={specialties}
               activeDoctors={activeDoctorsList}
-           
-              
               reportMonth={reportMonth}
               onChangeReportMonth={setReportMonth}
               adminReportDoctorId={adminReportDoctorId}
@@ -1152,6 +1174,43 @@ export const MedicalCenterApp: React.FC = () => {
         getDoctorFinancialSummary={data.getDoctorFinancialSummary}
         onDownloadMonthlyReportPdf={triggerMonthlyPdf}
       />
+
+      {showExitConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
+          <div
+            dir={isAr ? 'rtl' : 'ltr'}
+            className={`w-full max-w-sm p-5 text-center ${cardClasses}`}
+          >
+            <h3 className="text-base font-black">
+              {isAr ? 'تنبيه الخروج' : 'Exit Confirmation'}
+            </h3>
+            <p className="mt-2 text-xs font-bold opacity-90">
+              {isAr ? 'هل تريد الخروج من الموقع؟' : 'Do you want to exit the site?'}
+            </p>
+            <div className="mt-5 flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={confirmExit}
+                style={burgundyBtnStyle}
+                className="flex-1 rounded-xl px-4 py-2 text-xs font-black hover:brightness-105 transition"
+              >
+                {isAr ? 'نعم' : 'Yes'}
+              </button>
+              <button
+                type="button"
+                onClick={cancelExit}
+                className={`flex-1 rounded-xl border px-4 py-2 text-xs font-black transition ${
+                  isDark
+                    ? 'border-[#3a3a3a] bg-[#1a1a1a] text-white hover:bg-[#242424]'
+                    : 'border-slate-300 bg-white text-black hover:bg-slate-100'
+                }`}
+              >
+                {isAr ? 'لا' : 'No'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <footer
         className={`border-t px-3 py-3 text-center text-xs font-bold wrap-break-word transition-colors sm:px-6 ${

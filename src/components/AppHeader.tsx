@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Sparkles,
   AlertTriangle,
@@ -46,6 +46,23 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 }) => {
   const isAr = language === 'ar';
   const [specsOpen, setSpecsOpen] = useState(false);
+
+  // إغلاق قائمة التخصصات على الموبايل عند الرجوع من المتصفح أو الضغط على Escape
+  useEffect(() => {
+    if (!specsOpen) return;
+
+    const handlePopState = () => setSpecsOpen(false);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSpecsOpen(false);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [specsOpen]);
 
   const activeSpecialty =
     specialties.find((s) => s.id === activeSpecialtyId) || specialties[0];
@@ -141,6 +158,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         <div className="md:hidden">
           <button
             type="button"
+            aria-expanded={specsOpen}
             onClick={() => setSpecsOpen((prev) => !prev)}
             className="flex w-full items-center justify-between rounded-xl border border-[#d89aa8]/35 bg-black/35 px-3 py-1.5 text-[11.5px] font-black"
           >
@@ -169,6 +187,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   <button
                     key={spec.id}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => {
                       onSelectSpecialty(spec.id);
                       setSpecsOpen(false);
@@ -195,6 +214,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               <button
                 key={spec.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => onSelectSpecialty(spec.id)}
                 className={`rounded-xl border px-3.5 py-1.5 text-xs font-black transition ${
                   active

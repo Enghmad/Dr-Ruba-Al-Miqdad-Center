@@ -940,20 +940,11 @@ const reservedApiPrefixes = new Set([
   'payments',
 ]);
 
-app.get('/api/:collection', async (req, res) => {
-  const col = String(req.params.collection || '').trim();
-  if (!col || reservedApiPrefixes.has(col)) {
-    return res.status(404).json({ ok: false, error: 'Not found' });
-  }
-  return res.json({ ok: true, data: null });
+app.get('/api/:collection', async (_req, res) => {
+  return res.status(404).json({ ok: false, error: 'Not found' });
 });
-
-app.post('/api/:collection', async (req, res) => {
-  const col = String(req.params.collection || '').trim();
-  if (!col || reservedApiPrefixes.has(col)) {
-    return res.status(404).json({ ok: false, error: 'Not found' });
-  }
-  return res.json({ ok: true });
+app.post('/api/:collection', async (_req, res) => {
+  return res.status(404).json({ ok: false, error: 'Not found' });
 });
 
 app.listen(PORT, () => {

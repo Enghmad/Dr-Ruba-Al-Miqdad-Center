@@ -21,6 +21,7 @@ const API_BASE_URL =
   (import.meta as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL ||
   'http://localhost:4000';
 const PATIENTS_STORAGE_KEY = 'medical_center_patients_v1';
+const SESSION_STORAGE_KEY = 'mc_active_session_v1';
 
 export interface AuditLogEntry {
   id: string;
@@ -49,6 +50,32 @@ function readStoredPatients(): Patient[] {
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
+  }
+}
+
+function readStoredSession(): ActiveSession | null {
+  try {
+    const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && parsed.role) {
+      return parsed as ActiveSession;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredSession(nextSession: ActiveSession | null) {
+  try {
+    if (nextSession) {
+      sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(nextSession));
+    } else {
+      sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    }
+  } catch {
+    // تجاهل أخطاء التخزين
   }
 }
 
@@ -251,7 +278,7 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [hasAdminAccount, setHasAdminAccount] = useState<boolean>(false);
   const [accounts, setAccounts] = useState<UserAccount[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
-  const [session, setSession] = useState<ActiveSession | null>(null);
+  const [session, setSessionState] = useState<ActiveSession | null>(() => readStoredSession());
   const [clinicalContext, setClinicalContext] = useState<ClinicalContext>('ROUTINE');
   const [selectedSpecialtyId, setSelectedSpecialtyId] = useState<string>('dentistry');
 
@@ -260,6 +287,11 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [patients, setPatients] = useState<Patient[]>(() => readStoredPatients());
   const [financials, setFinancials] = useState<FinancialRecord[]>([]);
+
+  const setSession = useCallback((nextSession: ActiveSession | null) => {
+    setSessionState(nextSession);
+    writeStoredSession(nextSession);
+  }, []);
 
   const getActorHeaders = useCallback((): Record<string, string> => {
     return {
@@ -459,7 +491,6 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
       })
       .catch(() => {});
 
-    // جلب التخصصات والأطباء قبل تسجيل الدخول لصفحة الترحيب
     fetch(`${API_BASE_URL}/api/bootstrap`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => applyBootstrapPayload(data))

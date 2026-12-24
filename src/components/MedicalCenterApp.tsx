@@ -28,6 +28,10 @@ import {
 
 const NOTIFICATION_TTL_MS = 60 * 1000;
 const THEME_STORAGE_KEY = 'mc_theme_mode';
+const SCREEN_HISTORY_KEY = 'mc_screen_history';
+const SPECIALTY_STORAGE_KEY = 'mc_selected_specialty_id';
+const REPORT_ID_STORAGE_KEY = 'mc_selected_report_id';
+const EMERGENCY_STORAGE_KEY = 'mc_emergency_notice';
 
 interface OptionalContextAction {
   (...args: unknown[]): unknown;
@@ -89,8 +93,61 @@ export const MedicalCenterApp: React.FC = () => {
 
   const isAr = language === 'ar';
   const isEmergency = clinicalContext === 'EMERGENCY';
-  const [emergencyNotice, setEmergencyNotice] = useState<string | null>(null);
+
+  const [emergencyNotice, setEmergencyNotice] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem(EMERGENCY_STORAGE_KEY) || null;
+    } catch {
+      return null;
+    }
+  });
+
   const [selectedProfileCard, setSelectedProfileCard] = useState<ManagementPersonItem | null>(null);
+
+  const [selectedPatientReportId, setSelectedPatientReportId] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem(REPORT_ID_STORAGE_KEY) || null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      if (emergencyNotice) {
+        sessionStorage.setItem(EMERGENCY_STORAGE_KEY, emergencyNotice);
+      } else {
+        sessionStorage.removeItem(EMERGENCY_STORAGE_KEY);
+      }
+    } catch {
+      // ignore
+    }
+  }, [emergencyNotice]);
+
+  useEffect(() => {
+    try {
+      if (selectedPatientReportId) {
+        sessionStorage.setItem(REPORT_ID_STORAGE_KEY, selectedPatientReportId);
+      } else {
+        sessionStorage.removeItem(REPORT_ID_STORAGE_KEY);
+      }
+    } catch {
+      // ignore
+    }
+  }, [selectedPatientReportId]);
+
+  const [screenHistory, setScreenHistory] = useState<string[]>(() => {
+    try {
+      const saved = sessionStorage.getItem(SCREEN_HISTORY_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
 
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
@@ -135,6 +192,109 @@ export const MedicalCenterApp: React.FC = () => {
       ? (role as UserRole)
       : selectedPortalRole || (session?.role as UserRole) || 'PATIENT';
 
+  useEffect(() => {
+    if (!session || activeViewRole === 'DOCTOR') return;
+    try {
+      const savedSpec = sessionStorage.getItem(SPECIALTY_STORAGE_KEY);
+      if (savedSpec && savedSpec !== selectedSpecialtyId) {
+        setSelectedSpecialtyId(savedSpec);
+      }
+    } catch {
+      // ignore
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.role]);
+
+  useEffect(() => {
+    if (!selectedSpecialtyId) return;
+    try {
+      sessionStorage.setItem(SPECIALTY_STORAGE_KEY, selectedSpecialtyId);
+    } catch {
+      // ignore
+    }
+  }, [selectedSpecialtyId]);
+
+  const currentScreenKey = !session
+    ? 'WELCOME'
+    : `${activeViewRole}:${selectedSpecialtyId || 'default'}:${
+        selectedProfileCard ? 'PROFILE' : ''
+      }:${selectedPatientReportId ? 'REPORT' : ''}:${emergencyNotice ? 'SOS' : ''}`;
+
+  useEffect(() => {
+    setScreenHistory((prev) => {
+      const last = prev[prev.length - 1];
+      if (last === currentScreenKey) return prev;
+      const next = [...prev, currentScreenKey];
+      try {
+        sessionStorage.setItem(SCREEN_HISTORY_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, [currentScreenKey]);
+
+  const handleLogoutEverywhere = () => {
+    try {
+      sessionStorage.removeItem('selected_portal_role');
+      sessionStorage.removeItem(SCREEN_HISTORY_KEY);
+      sessionStorage.removeItem(SPECIALTY_STORAGE_KEY);
+      sessionStorage.removeItem(REPORT_ID_STORAGE_KEY);
+      sessionStorage.removeItem(EMERGENCY_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    setSelectedProfileCard(null);
+    setSelectedPatientReportId(null);
+    setEmergencyNotice(null);
+    setScreenHistory([]);
+    logoutToWelcome();
+  };
+
+  const canGoBackInApp = screenHistory.length > 1;
+
+  const handleStepBack = () => {
+    if (selectedProfileCard) {
+      setSelectedProfileCard(null);
+      return;
+    }
+    if (selectedPatientReportId) {
+      setSelectedPatientReportId(null);
+      return;
+    }
+    if (emergencyNotice) {
+      setEmergencyNotice(null);
+      return;
+    }
+
+    setScreenHistory((prev) => {
+      if (prev.length <= 1) return prev;
+      const nextStack = prev.slice(0, -1);
+      const target = nextStack[nextStack.length - 1];
+      const [targetRole, targetSpec] = target.split(':');
+
+      try {
+        sessionStorage.setItem(SCREEN_HISTORY_KEY, JSON.stringify(nextStack));
+      } catch {
+        // ignore
+      }
+
+      if (targetRole === 'WELCOME') {
+        logoutToWelcome();
+      } else if (targetSpec && targetSpec !== 'default' && activeViewRole !== 'DOCTOR') {
+        setSelectedSpecialtyId(targetSpec);
+      }
+      return nextStack;
+    });
+  };
+
+  const { showExitConfirm, cancelExit, confirmExit } = useBackNavigation({
+    currentScreenKey,
+    canGoBackInApp,
+    onStepBack: handleStepBack,
+    onConfirmExit: handleLogoutEverywhere,
+  });
+
   const [adminOverviewTab] = useState<
     'ALL' | 'PATIENT' | 'NURSE' | 'RECEPTIONIST' | 'DOCTOR' | 'MANAGEMENT' | 'FINANCE'
   >('ALL');
@@ -170,42 +330,8 @@ export const MedicalCenterApp: React.FC = () => {
   const [medicationsInput, setMedicationsInput] = useState('');
   const [visitNotes, setVisitNotes] = useState('');
   const [visualMarker, setVisualMarker] = useState('');
-  const [selectedPatientReportId, setSelectedPatientReportId] = useState<string | null>(null);
   const [docExtraFieldTitle, setDocExtraFieldTitle] = useState('');
   const [docExtraFieldValue, setDocExtraFieldValue] = useState('');
-
-  const handleLogoutEverywhere = () => {
-    try {
-      sessionStorage.removeItem('selected_portal_role');
-    } catch {
-      // ignore
-    }
-    logoutToWelcome();
-  };
-
-  const hasOpenOverlay = Boolean(
-    selectedProfileCard || selectedPatientReportId || emergencyNotice
-  );
-
-  const closeTopOverlay = () => {
-    if (selectedProfileCard) {
-      setSelectedProfileCard(null);
-      return;
-    }
-    if (selectedPatientReportId) {
-      setSelectedPatientReportId(null);
-      return;
-    }
-    if (emergencyNotice) {
-      setEmergencyNotice(null);
-    }
-  };
-
-  const { showExitConfirm, cancelExit, confirmExit } = useBackNavigation({
-    hasOpenOverlay,
-    closeTopOverlay,
-    onConfirmExit: handleLogoutEverywhere,
-  });
 
   const [docFinStatement, setDocFinStatement] = useState('');
   const [docFinAmount, setDocFinAmount] = useState('');
@@ -317,27 +443,6 @@ export const MedicalCenterApp: React.FC = () => {
     isAr,
   ]);
 
-  if (!session) {
-    return <WelcomeGate isDark={isDark} onToggleTheme={toggleTheme} />;
-  }
-
-  const currencyLabel = (curr: 'SYP' | 'USD') => (curr === 'SYP' ? (isAr ? 'ل.س' : 'SYP') : '$');
-  const privatePatientRecords =
-    activeViewRole === 'PATIENT' ? patients.filter((p) => data.ownPatientIds.includes(p.id)) : [];
-  const currentPatientRecord =
-    privatePatientRecords.find((p) => p.id === data.myPatientId) || privatePatientRecords[0] || null;
-
-  const selectedReportPatient = (() => {
-    if (!selectedPatientReportId) return null;
-    const found = patients.find((p) => p.id === selectedPatientReportId) || null;
-    if (!found || (activeViewRole === 'PATIENT' && !data.ownPatientIds.includes(found.id))) {
-      return null;
-    }
-    return found;
-  })();
-
-  const selectedPatient = doctorPatients.find((p) => p.id === activePatientId) || doctorPatients[0];
-
   const cardClasses = isEmergency
     ? isDark
       ? 'rounded-2xl border border-rose-500/60 bg-rose-950/35 text-white shadow-md min-w-0'
@@ -367,6 +472,69 @@ export const MedicalCenterApp: React.FC = () => {
     background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 55%, #a8324c 100%)',
     color: '#ffffff',
   };
+
+  const exitConfirmModal = showExitConfirm ? (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
+      <div
+        dir={isAr ? 'rtl' : 'ltr'}
+        className={`w-full max-w-sm p-5 text-center ${cardClasses}`}
+      >
+        <h3 className="text-base font-black">
+          {isAr ? 'تنبيه الخروج' : 'Exit Confirmation'}
+        </h3>
+        <p className="mt-2 text-xs font-bold opacity-90">
+          {isAr ? 'هل تريد الخروج من الموقع؟' : 'Do you want to exit the site?'}
+        </p>
+        <div className="mt-5 flex items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={confirmExit}
+            style={burgundyBtnStyle}
+            className="flex-1 rounded-xl px-4 py-2 text-xs font-black hover:brightness-105 transition"
+          >
+            {isAr ? 'نعم' : 'Yes'}
+          </button>
+          <button
+            type="button"
+            onClick={cancelExit}
+            className={`flex-1 rounded-xl border px-4 py-2 text-xs font-black transition ${
+              isDark
+                ? 'border-[#3a3a3a] bg-[#1a1a1a] text-white hover:bg-[#242424]'
+                : 'border-slate-300 bg-white text-black hover:bg-slate-100'
+            }`}
+          >
+            {isAr ? 'لا' : 'No'}
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+  if (!session) {
+    return (
+      <>
+        <WelcomeGate isDark={isDark} onToggleTheme={toggleTheme} />
+        {exitConfirmModal}
+      </>
+    );
+  }
+
+  const currencyLabel = (curr: 'SYP' | 'USD') => (curr === 'SYP' ? (isAr ? 'ل.س' : 'SYP') : '$');
+  const privatePatientRecords =
+    activeViewRole === 'PATIENT' ? patients.filter((p) => data.ownPatientIds.includes(p.id)) : [];
+  const currentPatientRecord =
+    privatePatientRecords.find((p) => p.id === data.myPatientId) || privatePatientRecords[0] || null;
+
+  const selectedReportPatient = (() => {
+    if (!selectedPatientReportId) return null;
+    const found = patients.find((p) => p.id === selectedPatientReportId) || null;
+    if (!found || (activeViewRole === 'PATIENT' && !data.ownPatientIds.includes(found.id))) {
+      return null;
+    }
+    return found;
+  })();
+
+  const selectedPatient = doctorPatients.find((p) => p.id === activePatientId) || doctorPatients[0];
 
   const triggerMonthlyPdf = (opts?: {
     doctorId?: string;
@@ -1175,42 +1343,7 @@ export const MedicalCenterApp: React.FC = () => {
         onDownloadMonthlyReportPdf={triggerMonthlyPdf}
       />
 
-      {showExitConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
-          <div
-            dir={isAr ? 'rtl' : 'ltr'}
-            className={`w-full max-w-sm p-5 text-center ${cardClasses}`}
-          >
-            <h3 className="text-base font-black">
-              {isAr ? 'تنبيه الخروج' : 'Exit Confirmation'}
-            </h3>
-            <p className="mt-2 text-xs font-bold opacity-90">
-              {isAr ? 'هل تريد الخروج من الموقع؟' : 'Do you want to exit the site?'}
-            </p>
-            <div className="mt-5 flex items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={confirmExit}
-                style={burgundyBtnStyle}
-                className="flex-1 rounded-xl px-4 py-2 text-xs font-black hover:brightness-105 transition"
-              >
-                {isAr ? 'نعم' : 'Yes'}
-              </button>
-              <button
-                type="button"
-                onClick={cancelExit}
-                className={`flex-1 rounded-xl border px-4 py-2 text-xs font-black transition ${
-                  isDark
-                    ? 'border-[#3a3a3a] bg-[#1a1a1a] text-white hover:bg-[#242424]'
-                    : 'border-slate-300 bg-white text-black hover:bg-slate-100'
-                }`}
-              >
-                {isAr ? 'لا' : 'No'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {exitConfirmModal}
 
       <footer
         className={`border-t px-3 py-3 text-center text-xs font-bold wrap-break-word transition-colors sm:px-6 ${

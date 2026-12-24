@@ -235,7 +235,7 @@ app.get('/api/audit-logs', async (req, res) => {
 
 app.get('/api/specialties', async (req, res) => {
   try {
-    const rows = await db.prepare('SELECT * FROM specialties ORDER BY rowid ASC').all();
+    const rows = await db.prepare('SELECT * FROM specialties ORDER BY id ASC').all();
     return res.json({ ok: true, specialties: rows });
   } catch (err) {
     console.error('Error in GET /api/specialties:', err);
@@ -989,33 +989,16 @@ app.post('/api/payments/shamcash/webhook', (req, res) => {
   });
 });
 
-const reservedApiPrefixes = new Set([
-  'health',
-  'audit-logs',
-  'specialties',
-  'bootstrap',
-  'doctors',
-  'patients',
-  'financials',
-  'auth',
-  'users',
-  'payments',
-]);
-
-app.get('/api/:collection', async (req, res) => {
-  const col = String(req.params.collection || '').trim();
-  if (!col || reservedApiPrefixes.has(col)) {
-    return res.status(404).json({ ok: false, error: 'Not found' });
-  }
-  return res.json({ ok: true, data: null });
+app.get('/api/:collection', async (_req, res) => {
+  return res.status(404).json({ ok: false, error: 'Not found' });
 });
 
-app.post('/api/:collection', async (req, res) => {
-  const col = String(req.params.collection || '').trim();
-  if (!col || reservedApiPrefixes.has(col)) {
-    return res.status(404).json({ ok: false, error: 'Not found' });
-  }
-  return res.json({ ok: true });
+app.post('/api/:collection', async (_req, res) => {
+  return res.status(404).json({ ok: false, error: 'Not found' });
+});
+
+app.use((_req, res) => {
+  return res.status(404).json({ ok: false, error: 'Not found' });
 });
 
 app.listen(PORT, () => {

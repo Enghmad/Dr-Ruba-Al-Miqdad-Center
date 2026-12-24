@@ -1,0 +1,277 @@
+@import "tailwindcss";
+
+:root {
+  /* ألوان الهوية البرتقالية الغامقة الواضحة */
+  --mc-orange: #c2410c;
+  --mc-orange-deep: #9a3412;
+  --mc-orange-rich: #7c2d12;
+  --mc-orange-soft: #ffedd5;
+  --mc-orange-tint: #fff7ed;
+
+  /* ألوان السطح والنصوص — الوضع الفاتح */
+  --mc-bg-page: #e2e8f0;
+  --mc-bg-shell: #ffffff;
+  --mc-bg-row: #fff7ed;
+  --mc-bg-input: #ffffff;
+  --mc-bg-badge: #ffedd5;
+  --mc-bg-stat: rgba(67, 20, 7, 0.72);
+
+  --mc-text-primary: #0f172a;
+  --mc-text-secondary: #1e293b;
+  --mc-text-muted: #334155;
+  --mc-accent: #c2410c;
+
+  --mc-border: #fed7aa;
+  --mc-border-input: #94a3b8;
+}
+
+.dark,
+[data-theme="dark"] {
+  /* ألوان السطح والنصوص — الوضع الليلي */
+  --mc-bg-page: #080d16;
+  --mc-bg-shell: #0f172a;
+  --mc-bg-row: #131e33;
+  --mc-bg-input: #0b1220;
+  --mc-bg-badge: rgba(251, 146, 60, 0.2);
+  --mc-bg-stat: rgba(67, 20, 7, 0.78);
+
+  --mc-text-primary: #f8fafc;
+  --mc-text-secondary: #cbd5e1;
+  --mc-text-muted: #94a3b8;
+  --mc-accent: #fb923c;
+
+  --mc-border: #1e293b;
+  --mc-border-input: #334155;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--mc-bg-page);
+    color: var(--mc-text-primary);
+    scroll-behavior: smooth;
+  }
+}
+
+/* ===========================
+   1. الهيكل العام والشريط العلوي (AppHeader & Layout)
+   =========================== */
+.mc-page-wrap {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background-color: var(--mc-bg-page);
+  color: var(--mc-text-primary);
+}
+
+.mc-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background-color: var(--mc-bg-shell);
+  border-bottom: 1px solid var(--mc-border);
+}
+
+.mc-header-subnav {
+  background-color: var(--mc-bg-row);
+  border-top: 1px solid var(--mc-border);
+}
+
+.mc-shell {
+  background-color: var(--mc-bg-shell);
+  border: 1px solid var(--mc-border);
+  border-radius: 1rem;
+  overflow: hidden;
+}
+
+.mc-divider > * + * {
+  border-color: var(--mc-border);
+}
+
+.mc-footer {
+  background-color: var(--mc-bg-shell);
+  border-top: 1px solid var(--mc-border);
+  color: var(--mc-text-secondary);
+}
+
+/* ===========================
+   2. الشريط العنواني الموحد والبانر (WelcomeGate & Sections)
+   =========================== */
+.mc-hero-banner {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    90deg,
+    var(--mc-orange-rich) 0%,
+    var(--mc-orange-deep) 52%,
+    var(--mc-orange) 100%
+  );
+  color: #ffffff;
+}
+
+.mc-hero-stat-card {
+  background-color: var(--mc-bg-stat);
+  border: 1px solid rgba(255, 237, 213, 0.35);
+  border-radius: 0.5rem;
+}
+
+/* ===========================
+   3. مراحل رحلة المريض (Journey Section & PatientJourneyModal)
+   =========================== */
+.mc-journey-step {
+  background-color: var(--mc-bg-row);
+  border-color: var(--mc-border);
+}
+
+.mc-journey-step-active {
+  background-color: var(--mc-bg-badge);
+  border-color: var(--mc-orange);
+}
+
+.mc-journey-progress-track {
+  background-color: var(--mc-border);
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.mc-journey-progress-fill {
+  background-color: var(--mc-orange);
+  height: 100%;
+  border-radius: 9999px;
+}
+
+/* ===========================
+   4. التخصصات والأطباء وحجز شام كاش (Specialties, Booking & ShamCash)
+   =========================== */
+.mc-card-item {
+  background-color: var(--mc-bg-row);
+  border: 1px solid var(--mc-border);
+  border-radius: 0.75rem;
+}
+
+.mc-card-item-selected {
+  background-color: var(--mc-bg-badge);
+  border-color: var(--mc-orange);
+}
+
+.mc-badge-orange {
+  background-color: var(--mc-bg-badge);
+  color: var(--mc-accent);
+  border-radius: 0.375rem;
+}
+
+.mc-alert-orange {
+  background-color: var(--mc-bg-badge);
+  border: 1px solid var(--mc-orange);
+  color: var(--mc-text-primary);
+  border-radius: 0.75rem;
+}
+
+/* ===========================
+   5. بوابات الأطباء، الاستقبال، التمريض، الإدارة والمالية
+   =========================== */
+.mc-portal-tile {
+  background-color: var(--mc-bg-row);
+  border: 1px solid var(--mc-border);
+  border-radius: 0.75rem;
+}
+
+.mc-table-row {
+  background-color: var(--mc-bg-row);
+  border: 1px solid var(--mc-border);
+  border-radius: 0.75rem;
+}
+
+/* ===========================
+   6. النوافذ المنبثقة (Modals: Journey & Profile Details)
+   =========================== */
+.mc-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(2, 6, 23, 0.65);
+  padding: 1rem;
+}
+
+.mc-modal-panel {
+  width: 100%;
+  background-color: var(--mc-bg-shell);
+  border: 1px solid var(--mc-border);
+  border-radius: 1rem;
+  overflow: hidden;
+}
+
+/* ===========================
+   7. الأزرار، الحقول، والنصوص الموحدة
+   =========================== */
+.mc-btn-primary {
+  background-color: var(--mc-orange);
+  color: #ffffff;
+  border-radius: 0.5rem;
+  font-weight: 900;
+}
+
+.mc-btn-outline {
+  background-color: var(--mc-bg-row);
+  color: var(--mc-accent);
+  border: 1px solid var(--mc-orange);
+  border-radius: 0.5rem;
+  font-weight: 900;
+}
+
+.mc-btn-neutral {
+  background-color: var(--mc-bg-row);
+  color: var(--mc-text-primary);
+  border: 1px solid var(--mc-border);
+  border-radius: 0.5rem;
+  font-weight: 900;
+}
+
+.mc-field {
+  width: 100%;
+  background-color: var(--mc-bg-input);
+  color: var(--mc-text-primary);
+  border: 1px solid var(--mc-border-input);
+  border-radius: 0.5rem;
+  font-weight: 700;
+}
+
+.mc-text-primary {
+  color: var(--mc-text-primary);
+}
+
+.mc-text-secondary {
+  color: var(--mc-text-secondary);
+}
+
+.mc-text-muted {
+  color: var(--mc-text-muted);
+}
+
+.mc-text-accent {
+  color: var(--mc-accent);
+}
+
+/* ===========================
+   8. تنسيق الطباعة للتقارير المالية والسريرية
+   =========================== */
+@media print {
+  header,
+  footer,
+  button,
+  .mc-no-print {
+    display: none !important;
+  }
+
+  body,
+  .mc-page-wrap,
+  .mc-shell {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: none !important;
+  }
+}

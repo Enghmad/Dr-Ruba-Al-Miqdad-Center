@@ -1,0 +1,5 @@
+node_modules
+medical_center.db
+medical_center.db-wal
+medical_center.db-shm
+.env

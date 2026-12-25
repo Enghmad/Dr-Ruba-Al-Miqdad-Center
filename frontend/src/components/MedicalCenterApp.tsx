@@ -157,7 +157,6 @@ export const MedicalCenterApp: React.FC = () => {
     addSpecialty,
     updateSpecialty,
     deleteSpecialty,
-    addDoctor,
     deleteDoctor,
     addStaff,
     updatePatientStage,
@@ -1539,53 +1538,42 @@ export const MedicalCenterApp: React.FC = () => {
               accSchedule={accSchedule}
               onChangeAccSchedule={setAccSchedule}
               onCreateAccount={(e: React.FormEvent) => {
-                e.preventDefault();
-                if (!accUsername.trim() || !accPassword.trim()) return;
-                const cleanPhone = accPhone.trim() || '0900000000';
-                const cleanSchedule = accSchedule.trim() || 'يومياً (9 ص - 5 م)';
-                void addAccount({
-                  username: accUsername.trim(),
-                  password: accPassword.trim(),
-                  role: accRole,
-                  fullName: {
-                    ar: accFullNameAr.trim() || accUsername.trim(),
-                    en: accFullNameEn.trim() || accUsername.trim(),
-                  },
-                  specialtyId: accRole === 'DOCTOR' ? accSpecialtyId : undefined,
-                  schedule: cleanSchedule,
-                } as never);
-                if (accRole === 'DOCTOR') {
-                  addDoctor({
-                    name: {
-                      ar: accFullNameAr.trim() || accUsername.trim(),
-                      en: accFullNameEn.trim() || accUsername.trim(),
-                    },
-                    title: { ar: 'طبيب اختصاصي', en: 'Specialist' },
-                    specialtyId: accSpecialtyId,
-                    phone: cleanPhone,
-                    scheduleAr: cleanSchedule,
-                    scheduleEn: cleanSchedule,
-                    consultationFeeSyp: 50000,
-                    consultationFeeUsd: 10,
-                    status: 'AVAILABLE',
-                  } as never);
-                } else {
-                  addStaff({
-                    name: {
-                      ar: accFullNameAr.trim() || accUsername.trim(),
-                      en: accFullNameEn.trim() || accUsername.trim(),
-                    },
-                    role: accRole,
-                    specialtyId: accSpecialtyId,
-                    shift: mapShiftToEnum(cleanSchedule),
-                  } as never);
-                }
-                setAccUsername('');
-                setAccPassword('');
-                setAccFullNameAr('');
-                setAccFullNameEn('');
-                setAccPhone('');
-              }}
+  e.preventDefault();
+  if (!accUsername.trim() || !accPassword.trim()) return;
+  const cleanPhone = accPhone.trim() || '0900000000';
+  const cleanSchedule = accSchedule.trim() || 'يومياً (9 ص - 5 م)';
+  const safeName = {
+    ar: accFullNameAr.trim() || accUsername.trim(),
+    en: accFullNameEn.trim() || accUsername.trim(),
+  };
+
+  void addAccount({
+    username: accUsername.trim(),
+    password: accPassword.trim(),
+    role: accRole,
+    fullName: safeName,
+    specialtyId: accRole === 'DOCTOR' ? accSpecialtyId : undefined,
+    phone: cleanPhone,
+    schedule: cleanSchedule,
+  } as never);
+
+  // لا تستدعِ addDoctor هنا لأن POST /api/users ينشئ سجل الطبيب في جدول doctors تلقائياً
+  if (accRole !== 'DOCTOR') {
+    addStaff({
+      name: safeName,
+      role: accRole,
+      specialtyId: accSpecialtyId,
+      shift: mapShiftToEnum(cleanSchedule),
+    } as never);
+  }
+
+  setAccUsername('');
+  setAccPassword('');
+  setAccFullNameAr('');
+  setAccFullNameEn('');
+  setAccPhone('');
+}}
+
               onCreateSpecialty={handleCreateSpecialty}
               onUpdateSpecialty={handleUpdateSpecialty}
               onDeleteSpecialty={handleDeleteSpecialty}

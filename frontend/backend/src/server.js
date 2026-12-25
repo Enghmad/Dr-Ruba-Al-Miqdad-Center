@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import express from 'express';
 import cors from 'cors';
 import { db, initDatabase } from './db.js';
@@ -41,6 +42,18 @@ function orderByIdDesc(alias = '') {
 function orderByIdAsc(alias = '') {
   const prefix = alias ? `${alias}.` : '';
   return `ORDER BY ${prefix}id ASC`;
+}
+
+function toDbActiveFlag(value) {
+  const isActive = !(value === false || value === 0 || value === '0' || value === 'false');
+  return db.isPostgres ? isActive : isActive ? 1 : 0;
+}
+
+function normalizeIsoTimestampOrNull(value) {
+  if (!value) return null;
+  const parsed = Date.parse(String(value));
+  if (Number.isNaN(parsed)) return null;
+  return new Date(parsed).toISOString();
 }
 
 async function ensureSpecialtiesColumns() {
@@ -107,6 +120,11 @@ async function ensureAnnouncementsColumns() {
 
 async function initExtraSchema() {
   const nowExpr = db.isPostgres ? 'CURRENT_TIMESTAMP' : "datetime('now')";
+  const announcementsIdType = db.isPostgres ? 'UUID PRIMARY KEY DEFAULT gen_random_uuid()' : 'TEXT PRIMARY KEY';
+  const announcementsActiveType = db.isPostgres
+    ? 'BOOLEAN NOT NULL DEFAULT TRUE'
+    : 'INTEGER NOT NULL DEFAULT 1';
+  const announcementsDateType = db.isPostgres ? 'TIMESTAMPTZ' : 'TEXT';
 
   await db.exec(`
     CREATE TABLE IF NOT EXISTS users (
@@ -185,17 +203,17 @@ async function initExtraSchema() {
     );
 
     CREATE TABLE IF NOT EXISTS announcements (
-      id TEXT PRIMARY KEY,
+      id ${announcementsIdType},
       title TEXT NOT NULL,
       description TEXT,
       type TEXT NOT NULL DEFAULT 'announcement',
       image_url TEXT,
       badge_text TEXT,
-      start_date TEXT,
-      end_date TEXT,
-      is_active INTEGER NOT NULL DEFAULT 1,
+      start_date ${announcementsDateType},
+      end_date ${announcementsDateType},
+      is_active ${announcementsActiveType},
       style_json TEXT,
-      created_at TEXT NOT NULL DEFAULT (${nowExpr})
+      created_at ${announcementsDateType} NOT NULL DEFAULT (${nowExpr})
     );
   `);
 
@@ -257,12 +275,8 @@ async function nextSequentialId(tableName, width = 3) {
 }
 
 async function getPatientsWithVisits() {
-  const rows = await db
-    .prepare(`SELECT * FROM patients ${orderByCreatedOrId()}`)
-    .all();
-  const visitRows = await db
-    .prepare(`SELECT * FROM visits ${orderByIdAsc()}`)
-    .all();
+  const rows = await db.prepare(`SELECT * FROM patients ${orderByCreatedOrId()}`).all();
+  const visitRows = await db.prepare(`SELECT * FROM visits ${orderByIdAsc()}`).all();
 
   const visitsByPatient = new Map();
   for (const v of visitRows) {
@@ -340,7 +354,7 @@ const PORT = process.env.PORT || 4000;
 app.use(cors());
 app.use(express.json({ limit: '6mb' }));
 
-app.get('/api/health', (req, res) => {
+app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     service: 'medical-center-backend',
@@ -350,11 +364,9 @@ app.get('/api/health', (req, res) => {
 });
 
 // --- الإعلانات والعروض المؤقتة ---
-app.get('/api/announcements', async (req, res) => {
+app.get('/api/announcements', async (_req, res) => {
   try {
-    const rows = await db
-      .prepare(`SELECT * FROM announcements ${orderByCreatedOrId()}`)
-      .all();
+    const rows = await db.prepare(`SELECT * FROM announcements ${orderByCreatedOrId()}`).all();
     const now = Date.now();
     const active = rows
       .map(normalizeAnnouncementRow)
@@ -376,9 +388,7 @@ app.get('/api/admin/announcements', async (req, res) => {
     return res.status(403).json({ error: 'غير مصرح لك' });
   }
   try {
-    const rows = await db
-      .prepare(`SELECT * FROM announcements ${orderByCreatedOrId()}`)
-      .all();
+    const rows = await db.prepare(`SELECT * FROM announcements ${orderByCreatedOrId()}`).all();
     return res.json(rows.map(normalizeAnnouncementRow));
   } catch (err) {
     console.error('Error fetching admin announcements:', err);
@@ -396,20 +406,29 @@ app.post('/api/announcements', async (req, res) => {
     type,
     image_url,
     badge_text,
+    start_date,
     end_date,
     is_active,
     style_config,
   } = req.body || {};
+
   const cleanTitle = String(title || '').trim();
   if (!cleanTitle) {
     return res.status(400).json({ error: 'عنوان الإعلان مطلوب' });
   }
 
   try {
-    const id = `ann_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-    const activeInt = is_active === false || is_active === 0 ? 0 : 1;
+    const id = db.isPostgres
+      ? crypto.randomUUID()
+      : `ann_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const activeVal = toDbActiveFlag(is_active);
     const createdAt = new Date().toISOString();
-    const styleJson = style_config ? JSON.stringify(style_config) : null;
+    const startIso = normalizeIsoTimestampOrNull(start_date) || createdAt;
+    const endIso = normalizeIsoTimestampOrNull(end_date);
+    const styleJson =
+      style_config !== undefined && style_config !== null
+        ? JSON.stringify(style_config)
+        : null;
 
     await db
       .prepare(
@@ -424,9 +443,9 @@ app.post('/api/announcements', async (req, res) => {
         String(type || 'announcement'),
         image_url ? String(image_url) : null,
         badge_text ? String(badge_text).trim() : null,
-        createdAt,
-        end_date ? String(end_date) : null,
-        activeInt,
+        startIso,
+        endIso,
+        activeVal,
         styleJson,
         createdAt
       );
@@ -478,14 +497,16 @@ app.put('/api/announcements/:id', async (req, res) => {
         : existing.image_url;
     const nextEndDate =
       body.end_date !== undefined
-        ? body.end_date
-          ? String(body.end_date)
-          : null
+        ? normalizeIsoTimestampOrNull(body.end_date)
         : existing.end_date;
     const nextActive =
-      body.is_active !== undefined ? (body.is_active ? 1 : 0) : existing.is_active;
+      body.is_active !== undefined ? toDbActiveFlag(body.is_active) : existing.is_active;
     const nextStyleJson =
-      body.style_config !== undefined ? JSON.stringify(body.style_config) : existing.style_json;
+      body.style_config !== undefined
+        ? body.style_config === null
+          ? null
+          : JSON.stringify(body.style_config)
+        : existing.style_json;
 
     await db
       .prepare(
@@ -526,7 +547,9 @@ app.patch('/api/announcements/:id', async (req, res) => {
       return res.status(404).json({ error: 'الإعلان غير موجود' });
     }
     const nextActive =
-      is_active !== undefined ? (is_active ? 1 : 0) : existing.is_active ? 0 : 1;
+      is_active !== undefined
+        ? toDbActiveFlag(is_active)
+        : toDbActiveFlag(!Boolean(existing.is_active));
 
     await db.prepare('UPDATE announcements SET is_active = ? WHERE id = ?').run(nextActive, id);
 
@@ -556,11 +579,11 @@ app.delete('/api/announcements/:id', async (req, res) => {
   }
 });
 
-app.get('/api/audit-logs', async (req, res) => {
+app.get('/api/audit-logs', async (_req, res) => {
   return res.json({ ok: true, logs: [] });
 });
 
-app.get('/api/specialties', async (req, res) => {
+app.get('/api/specialties', async (_req, res) => {
   try {
     const rows = await db.prepare(`SELECT * FROM specialties ${orderByIdAsc()}`).all();
     return res.json({ ok: true, specialties: rows });
@@ -709,7 +732,7 @@ app.delete('/api/specialties/:id', async (req, res) => {
   }
 });
 
-app.get('/api/auth/admin-status', async (req, res) => {
+app.get('/api/auth/admin-status', async (_req, res) => {
   try {
     const row = await db
       .prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'ADMIN'")
@@ -784,7 +807,7 @@ app.post('/api/auth/register-admin', async (req, res) => {
   }
 });
 
-app.get('/api/bootstrap', async (req, res) => {
+app.get('/api/bootstrap', async (_req, res) => {
   try {
     const specialties = await db.prepare('SELECT * FROM specialties').all();
     const doctors = await db.prepare(`SELECT * FROM doctors ${orderByCreatedOrId()}`).all();
@@ -822,7 +845,7 @@ app.get('/api/bootstrap', async (req, res) => {
   }
 });
 
-app.get('/api/doctors', async (req, res) => {
+app.get('/api/doctors', async (_req, res) => {
   try {
     const rows = await db.prepare(`SELECT * FROM doctors ${orderByCreatedOrId()}`).all();
     return res.json({ ok: true, doctors: rows });
@@ -974,7 +997,7 @@ app.delete('/api/doctors/:id', async (req, res) => {
   }
 });
 
-app.get('/api/patients', async (req, res) => {
+app.get('/api/patients', async (_req, res) => {
   try {
     return res.json({ ok: true, patients: await getPatientsWithVisits() });
   } catch (err) {
@@ -1327,7 +1350,7 @@ app.post('/api/auth/login', async (req, res) => {
   }
 });
 
-app.get('/api/users', async (req, res) => {
+app.get('/api/users', async (_req, res) => {
   try {
     const rows = await db
       .prepare(
@@ -1598,10 +1621,6 @@ app.post('/api/payments/shamcash/webhook', (req, res) => {
     status,
     confirmedAt: new Date().toISOString(),
   };
-
-  if (typeof io !== 'undefined' && io) {
-    io.emit('shamcash:payment_received', payload);
-  }
 
   return res.json({
     ok: true,

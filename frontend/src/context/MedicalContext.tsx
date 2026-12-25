@@ -132,7 +132,16 @@ export interface MedicalContextType {
   staff: StaffMember[];
   patients: Patient[];
   financials: FinancialRecord[];
-  addSpecialty: (spec: Omit<Specialty, 'id'>) => Promise<Specialty>;
+  addSpecialty: (spec: Omit<Specialty, 'id'> & { notes?: string }) => Promise<Specialty>;
+  updateSpecialty: (
+    id: string,
+    spec: Partial<Omit<Specialty, 'id'>> & {
+      name?: { ar: string; en: string };
+      description?: { ar?: string; en?: string };
+      notes?: string;
+    }
+  ) => Promise<Specialty>;
+  deleteSpecialty: (specialtyId: string) => Promise<void>;
   addDoctor: (doc: Omit<Doctor, 'id'>) => string;
   addStaff: (member: Omit<StaffMember, 'id'>) => void;
   addPatientBooking: (data: {
@@ -382,6 +391,7 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
           id: String(s.id),
           name: { ar: s.name_ar || s.id, en: s.name_en || s.id },
           description: { ar: s.description_ar || '', en: s.description_en || '' },
+          notes: s.notes ?? '',
           colorTheme:
             s.color_theme ||
             INITIAL_SPECIALTIES[idx % INITIAL_SPECIALTIES.length]?.colorTheme ||
@@ -390,7 +400,7 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
             ar: Array.isArray(s.dynamic_fields_ar) ? s.dynamic_fields_ar : [],
             en: Array.isArray(s.dynamic_fields_en) ? s.dynamic_fields_en : [],
           },
-        }))
+        })) as Specialty[]
       );
     }
 
@@ -781,7 +791,9 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
-  const addSpecialty = async (spec: Omit<Specialty, 'id'>): Promise<Specialty> => {
+  const addSpecialty = async (
+    spec: Omit<Specialty, 'id'> & { notes?: string }
+  ): Promise<Specialty> => {
     if (session?.role !== 'ADMIN') {
       throw new Error(
         language === 'ar'
@@ -798,6 +810,7 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
         name_en: spec.name.en,
         description_ar: spec.description?.ar || '',
         description_en: spec.description?.en || '',
+        notes: spec.notes ?? '',
         color_theme: spec.colorTheme || 'teal',
       }),
     });
@@ -814,7 +827,7 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
       );
     }
 
-    const created: Specialty = {
+    const created = {
       id: String(s.id),
       name: {
         ar: s.name_ar || spec.name.ar,
@@ -824,15 +837,121 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
         ar: s.description_ar || spec.description?.ar || '',
         en: s.description_en || spec.description?.en || '',
       },
+      notes: s.notes ?? spec.notes ?? '',
       colorTheme: s.color_theme || spec.colorTheme || 'teal',
       dynamicFields: spec.dynamicFields || { ar: [], en: [] },
-    };
+    } as Specialty;
 
     setSpecialties((prev) =>
       prev.some((item) => item.id === created.id) ? prev : [...prev, created]
     );
     void refreshAuditLogs();
     return created;
+  };
+
+  const updateSpecialty = async (
+    id: string,
+    spec: Partial<Omit<Specialty, 'id'>> & {
+      name?: { ar: string; en: string };
+      description?: { ar?: string; en?: string };
+      notes?: string;
+    }
+  ): Promise<Specialty> => {
+    if (session?.role !== 'ADMIN') {
+      throw new Error(
+        language === 'ar'
+          ? 'غير مخوّل لتعديل تخصص طبي.'
+          : 'Unauthorized to update medical specialty.'
+      );
+    }
+
+    const existing = specialties.find((s) => s.id === id) as
+      | (Specialty & { notes?: string })
+      | undefined;
+    const nameAr = spec.name?.ar ?? existing?.name.ar ?? id;
+    const nameEn = spec.name?.en ?? existing?.name.en ?? nameAr;
+    const descAr = spec.description?.ar ?? existing?.description?.ar ?? '';
+    const descEn = spec.description?.en ?? existing?.description?.en ?? '';
+    const nextNotes = spec.notes !== undefined ? spec.notes : existing?.notes ?? '';
+
+    const res = await fetch(`${API_BASE_URL}/api/specialties/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: getActorHeaders(),
+      body: JSON.stringify({
+        name_ar: nameAr,
+        name_en: nameEn,
+        description_ar: descAr,
+        description_en: descEn,
+        notes: nextNotes,
+        color_theme: spec.colorTheme ?? existing?.colorTheme ?? 'teal',
+      }),
+    });
+
+    const data = await res.json().catch(() => ({}));
+    const s = data?.specialty;
+    if (!res.ok || data?.ok === false) {
+      throw new Error(
+        data?.error ||
+          data?.message ||
+          (language === 'ar'
+            ? `فشل تعديل التخصص (${res.status}).`
+            : `Failed to update specialty (${res.status}).`)
+      );
+    }
+
+    const updated = {
+      id,
+      name: {
+        ar: s?.name_ar ?? nameAr,
+        en: s?.name_en ?? nameEn,
+      },
+      description: {
+        ar: s?.description_ar ?? descAr,
+        en: s?.description_en ?? descEn,
+      },
+      notes: s?.notes ?? nextNotes,
+      colorTheme: s?.color_theme ?? spec.colorTheme ?? existing?.colorTheme ?? 'teal',
+      dynamicFields: existing?.dynamicFields || { ar: [], en: [] },
+    } as Specialty;
+
+    setSpecialties((prev) => prev.map((item) => (item.id === id ? updated : item)));
+    void refreshAuditLogs();
+    return updated;
+  };
+
+  const deleteSpecialty = async (specialtyId: string): Promise<void> => {
+    if (session?.role !== 'ADMIN') {
+      throw new Error(
+        language === 'ar'
+          ? 'غير مخوّل لحذف تخصص طبي.'
+          : 'Unauthorized to delete medical specialty.'
+      );
+    }
+
+    const res = await fetch(`${API_BASE_URL}/api/specialties/${encodeURIComponent(specialtyId)}`, {
+      method: 'DELETE',
+      headers: getActorHeaders(),
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data?.ok === false) {
+      throw new Error(
+        data?.error ||
+          data?.message ||
+          (language === 'ar'
+            ? `فشل حذف التخصص (${res.status}).`
+            : `Failed to delete specialty (${res.status}).`)
+      );
+    }
+
+    setSpecialties((prev) => {
+      const next = prev.filter((item) => item.id !== specialtyId);
+      if (selectedSpecialtyId === specialtyId) {
+        setSelectedSpecialtyId(next[0]?.id || 'dentistry');
+      }
+      return next;
+    });
+    void refreshAuditLogs();
   };
 
   const addDoctor = (doc: Omit<Doctor, 'id'>): string => {
@@ -1139,6 +1258,8 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
         patients,
         financials,
         addSpecialty,
+        updateSpecialty,
+        deleteSpecialty,
         addDoctor,
         addStaff,
         addPatientBooking,

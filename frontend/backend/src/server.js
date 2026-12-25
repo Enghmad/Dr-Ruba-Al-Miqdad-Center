@@ -119,8 +119,13 @@ async function initExtraSchema() {
   await ensurePatientsColumns();
 }
 
-async function recordAuditLog() {
+async function recordAuditLog(_entry) {
   // Disabled: audit_logs table removed
+}
+
+function isAdminRequest(req) {
+  const role = String(req.headers['x-user-role'] || '').toUpperCase();
+  return role === 'ADMIN';
 }
 
 function parseJsonSafe(raw, fallback = undefined) {
@@ -273,11 +278,113 @@ app.post('/api/specialties', async (req, res) => {
       )
       .run(id, nameAr, nameEn, descAr, descEn);
 
+    await recordAuditLog({
+      actorUsername: String(req.headers['x-actor-username'] || 'admin'),
+      actorRole: String(req.headers['x-user-role'] || 'ADMIN'),
+      action: 'CREATE_SPECIALTY',
+      entityType: 'specialty',
+      entityId: id,
+      details: `إضافة تخصص طبي: ${nameAr}`,
+    });
+
     const specialty = await db.prepare('SELECT * FROM specialties WHERE id = ?').get(id);
     return res.status(201).json({ ok: true, specialty });
   } catch (err) {
     console.error('Error in POST /api/specialties:', err);
     return res.status(500).json({ ok: false, error: err?.message || 'Create specialty error' });
+  }
+});
+
+app.put('/api/specialties/:id', async (req, res) => {
+  try {
+    if (!isAdminRequest(req)) {
+      return res.status(403).json({ ok: false, error: 'غير مخوّل لتعديل التخصصات الطبية' });
+    }
+
+    const specId = String(req.params.id || '').trim();
+    if (!specId) {
+      return res.status(400).json({ ok: false, error: 'معرف التخصص مطلوب' });
+    }
+
+    const existing = await db.prepare('SELECT * FROM specialties WHERE id = ?').get(specId);
+    if (!existing) {
+      return res.status(404).json({ ok: false, error: 'التخصص غير موجود' });
+    }
+
+    const body = req.body || {};
+    const nameAr = String(
+      body.name_ar ?? body.nameAr ?? body.name?.ar ?? existing.name_ar
+    ).trim();
+    if (!nameAr) {
+      return res.status(400).json({ ok: false, error: 'اسم التخصص بالعربية مطلوب' });
+    }
+
+    const nameEn = String(
+      body.name_en ?? body.nameEn ?? body.name?.en ?? existing.name_en ?? nameAr
+    ).trim();
+    const descAr = String(
+      body.description_ar ?? body.descriptionAr ?? body.description?.ar ?? existing.description_ar ?? ''
+    ).trim();
+    const descEn = String(
+      body.description_en ?? body.descriptionEn ?? body.description?.en ?? existing.description_en ?? ''
+    ).trim();
+
+    await db
+      .prepare(
+        `UPDATE specialties
+         SET name_ar = ?, name_en = ?, description_ar = ?, description_en = ?
+         WHERE id = ?`
+      )
+      .run(nameAr, nameEn, descAr, descEn, specId);
+
+    await recordAuditLog({
+      actorUsername: String(req.headers['x-actor-username'] || 'admin'),
+      actorRole: 'ADMIN',
+      action: 'UPDATE_SPECIALTY',
+      entityType: 'specialty',
+      entityId: specId,
+      details: `تعديل التخصص الطبي (${specId}): ${nameAr}`,
+    });
+
+    const specialty = await db.prepare('SELECT * FROM specialties WHERE id = ?').get(specId);
+    return res.json({ ok: true, specialty });
+  } catch (err) {
+    console.error('Error in PUT /api/specialties/:id:', err);
+    return res.status(500).json({ ok: false, error: err?.message || 'Update specialty error' });
+  }
+});
+
+app.delete('/api/specialties/:id', async (req, res) => {
+  try {
+    if (!isAdminRequest(req)) {
+      return res.status(403).json({ ok: false, error: 'غير مخوّل لحذف التخصصات الطبية' });
+    }
+
+    const specId = String(req.params.id || '').trim();
+    if (!specId) {
+      return res.status(400).json({ ok: false, error: 'معرف التخصص مطلوب' });
+    }
+
+    const existing = await db.prepare('SELECT * FROM specialties WHERE id = ?').get(specId);
+    if (!existing) {
+      return res.status(404).json({ ok: false, error: 'التخصص غير موجود' });
+    }
+
+    await db.prepare('DELETE FROM specialties WHERE id = ?').run(specId);
+
+    await recordAuditLog({
+      actorUsername: String(req.headers['x-actor-username'] || 'admin'),
+      actorRole: 'ADMIN',
+      action: 'DELETE_SPECIALTY',
+      entityType: 'specialty',
+      entityId: specId,
+      details: `حذف التخصص الطبي (${specId}): ${existing.name_ar}`,
+    });
+
+    return res.json({ ok: true, deletedId: specId });
+  } catch (err) {
+    console.error('Error in DELETE /api/specialties/:id:', err);
+    return res.status(500).json({ ok: false, error: err?.message || 'Delete specialty error' });
   }
 });
 

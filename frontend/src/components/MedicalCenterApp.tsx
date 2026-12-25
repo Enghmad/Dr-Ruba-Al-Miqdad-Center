@@ -13,7 +13,11 @@ import type { WaitlistDepositOffer, WaitlistEntryItem } from './ReceptionSection
 import { NursingSection } from './NursingSection';
 import { DoctorSection } from './DoctorSection';
 import { ManagementSection } from './ManagementSection';
-import type { ManagementPersonItem, NewSpecialtyPayload } from './ManagementSection';
+import type {
+  ManagementPersonItem,
+  NewSpecialtyPayload,
+  UpdateSpecialtyPayload,
+} from './ManagementSection';
 import { FinanceSection } from './FinanceSection';
 import { PatientJourneyModal } from './PatientJourneyModal';
 import { ProfileDetailsModal } from './ProfileDetailsModal';
@@ -108,6 +112,9 @@ export const MedicalCenterApp: React.FC = () => {
     staff,
     patients,
     financials,
+    addSpecialty,
+    updateSpecialty,
+    deleteSpecialty,
     addDoctor,
     addStaff,
     updatePatientStage,
@@ -472,68 +479,47 @@ export const MedicalCenterApp: React.FC = () => {
   const handleCreateSpecialty = async (
     payload: NewSpecialtyPayload
   ): Promise<{ id?: string } | void> => {
-    const apiBase =
-      (import.meta as unknown as { env?: Record<string, string> })?.env?.VITE_API_URL || '';
-    const actorUsername =
-      (session as unknown as { username?: string } | null)?.username || 'admin';
-
-    const response = await fetch(`${apiBase}/api/specialties`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-user-role': activeViewRole || 'ADMIN',
-        'x-actor-username': actorUsername,
+    const created = await addSpecialty({
+      name: { ar: payload.nameAr, en: payload.nameEn },
+      description: {
+        ar: payload.descriptionAr || '',
+        en: payload.descriptionEn || '',
       },
-      body: JSON.stringify({
-        name_ar: payload.nameAr,
-        name_en: payload.nameEn,
-        description_ar: payload.descriptionAr,
-        description_en: payload.descriptionEn,
-      }),
-    });
-
-    const rawText = await response.text();
-    let parsed: { ok?: boolean; error?: string; specialty?: { id?: string }; id?: string } = {};
-    if (rawText.trim()) {
-      try {
-        parsed = JSON.parse(rawText);
-      } catch {
-        throw new Error(
-          isAr
-            ? `رد غير صالح من السيرفر (${response.status}).`
-            : `Invalid server response (${response.status}).`
-        );
-      }
-    }
-
-    if (!response.ok || parsed?.ok === false) {
-      throw new Error(
-        parsed?.error ||
-          (isAr
-            ? `تعذر حفظ التخصص في قاعدة البيانات (${response.status}).`
-            : `Failed to save specialty (${response.status}).`)
-      );
-    }
-
-    const createdId = parsed?.specialty?.id || parsed?.id;
+      notes: payload.notes || '',
+      colorTheme: 'teal',
+      dynamicFields: { ar: [], en: [] },
+    } as never);
 
     if (typeof ctxActions.refreshSpecialties === 'function') {
       await ctxActions.refreshSpecialties();
-    } else if (typeof ctxActions.fetchSpecialties === 'function') {
-      await ctxActions.fetchSpecialties();
-    } else if (typeof ctxActions.bootstrap === 'function') {
-      await ctxActions.bootstrap();
-    } else if (typeof dataAny.refreshSpecialties === 'function') {
-      await dataAny.refreshSpecialties();
-    } else if (typeof dataAny.bootstrap === 'function') {
-      await dataAny.bootstrap();
     }
 
-    if (createdId) {
-      setSelectedSpecialtyId(String(createdId));
+    if (created?.id) {
+      setSelectedSpecialtyId(String(created.id));
+      return { id: String(created.id) };
     }
+    return undefined;
+  };
 
-    return createdId ? { id: String(createdId) } : undefined;
+  const handleUpdateSpecialty = async (payload: UpdateSpecialtyPayload): Promise<void> => {
+    await updateSpecialty(payload.id, {
+      name: { ar: payload.nameAr, en: payload.nameEn },
+      description: {
+        ar: payload.descriptionAr || '',
+        en: payload.descriptionEn || '',
+      },
+      notes: payload.notes || '',
+    });
+    if (typeof ctxActions.refreshSpecialties === 'function') {
+      await ctxActions.refreshSpecialties();
+    }
+  };
+
+  const handleDeleteSpecialty = async (specialtyId: string): Promise<void> => {
+    await deleteSpecialty(specialtyId);
+    if (typeof ctxActions.refreshSpecialties === 'function') {
+      await ctxActions.refreshSpecialties();
+    }
   };
 
   const activeDoctorsList: ManagedDoctor[] = data.activeDoctors || [];
@@ -1554,6 +1540,8 @@ export const MedicalCenterApp: React.FC = () => {
                 setAccPhone('');
               }}
               onCreateSpecialty={handleCreateSpecialty}
+              onUpdateSpecialty={handleUpdateSpecialty}
+              onDeleteSpecialty={handleDeleteSpecialty}
               unifiedPeopleList={unifiedPeopleList}
               getDoctorFinancialSummary={(docId, docName) => {
                 const s = data.getDoctorFinancialSummary(docId, docName) as unknown as {

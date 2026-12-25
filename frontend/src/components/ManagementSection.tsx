@@ -10,11 +10,16 @@ import {
   Edit3,
   Trash2,
   PlusCircle,
+  Check,
+  X,
+  Stethoscope,
 } from 'lucide-react';
 
 export interface ManagementSpecialtyOption {
   id: string;
   name: { ar: string; en: string };
+  description?: { ar?: string; en?: string };
+  notes?: string;
 }
 
 export interface ManagementDoctorOption {
@@ -51,6 +56,11 @@ export interface NewSpecialtyPayload {
   nameEn: string;
   descriptionAr?: string;
   descriptionEn?: string;
+  notes?: string;
+}
+
+export interface UpdateSpecialtyPayload extends NewSpecialtyPayload {
+  id: string;
 }
 
 export interface ManagementSectionProps {
@@ -89,6 +99,8 @@ export interface ManagementSectionProps {
   onCreateSpecialty?: (
     payload: NewSpecialtyPayload
   ) => Promise<{ id?: string } | void> | { id?: string } | void;
+  onUpdateSpecialty?: (payload: UpdateSpecialtyPayload) => Promise<void> | void;
+  onDeleteSpecialty?: (specialtyId: string) => Promise<void> | void;
   unifiedPeopleList?: ManagementPersonItem[];
   getDoctorFinancialSummary?: (docId?: string, docName?: string) => ManagementDoctorFinSummary;
   editingScheduleKey: string | null;
@@ -109,6 +121,24 @@ const EMPTY_FIN_SUMMARY: ManagementDoctorFinSummary = {
   income: 0,
   costs: 0,
   net: 0,
+};
+
+const getApiBase = (): string =>
+  (import.meta as unknown as { env?: Record<string, string> })?.env?.VITE_API_URL || '';
+
+const getAuthHeaders = (): Record<string, string> => {
+  const token =
+    typeof window !== 'undefined'
+      ? window.localStorage.getItem('token') ||
+        window.localStorage.getItem('auth_token') ||
+        ''
+      : '';
+  return {
+    'Content-Type': 'application/json',
+    'x-user-role': 'ADMIN',
+    'x-actor-username': 'ruba_001',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
 };
 
 export const ManagementSection: React.FC<ManagementSectionProps> = ({
@@ -145,6 +175,8 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
   onChangeAccSchedule,
   onCreateAccount,
   onCreateSpecialty,
+  onUpdateSpecialty,
+  onDeleteSpecialty,
   unifiedPeopleList,
   getDoctorFinancialSummary,
   editingScheduleKey,
@@ -159,11 +191,22 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
   const isDoctorRole = accRole === 'DOCTOR';
 
   const [showAddSpecialty, setShowAddSpecialty] = useState(false);
+  const [showManageSpecialties, setShowManageSpecialties] = useState(false);
   const [specNameAr, setSpecNameAr] = useState('');
   const [specNameEn, setSpecNameEn] = useState('');
   const [specDescAr, setSpecDescAr] = useState('');
   const [specDescEn, setSpecDescEn] = useState('');
+  const [specNotes, setSpecNotes] = useState('');
   const [specSaving, setSpecSaving] = useState(false);
+
+  const [editingSpecId, setEditingSpecId] = useState<string | null>(null);
+  const [editSpecNameAr, setEditSpecNameAr] = useState('');
+  const [editSpecNameEn, setEditSpecNameEn] = useState('');
+  const [editSpecDescAr, setEditSpecDescAr] = useState('');
+  const [editSpecDescEn, setEditSpecDescEn] = useState('');
+  const [editSpecNotes, setEditSpecNotes] = useState('');
+  const [specBusyId, setSpecBusyId] = useState<string | null>(null);
+
   const [specFeedback, setSpecFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -210,6 +253,7 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
       nameEn: (specNameEn || cleanAr).trim(),
       descriptionAr: (specDescAr || 'تخصص طبي معتمد في المركز').trim(),
       descriptionEn: (specDescEn || 'Approved medical specialty').trim(),
+      notes: specNotes.trim(),
     };
 
     setSpecSaving(true);
@@ -224,21 +268,16 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
           createdId = String(res.id);
         }
       } else {
-        const apiBase =
-          (import.meta as unknown as { env?: Record<string, string> })?.env?.VITE_API_URL ||
-          'http://localhost:4000';
+        const apiBase = getApiBase();
         const response = await fetch(`${apiBase}/api/specialties`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-user-role': 'ADMIN',
-            'x-actor-username': 'admin',
-          },
+          headers: getAuthHeaders(),
           body: JSON.stringify({
             name_ar: payload.nameAr,
             name_en: payload.nameEn,
             description_ar: payload.descriptionAr,
             description_en: payload.descriptionEn,
+            notes: payload.notes,
           }),
         });
 
@@ -249,9 +288,7 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
             data = JSON.parse(rawText);
           } catch {
             throw new Error(
-              isAr
-                ? `رد غير صالح من السيرفر (${response.status}) — تأكد من تحديث ونشر الـ backend.`
-                : `Invalid server response (${response.status}) — ensure backend is updated & deployed.`
+              isAr ? `رد غير صالح من السيرفر (${response.status}).` : `Invalid response (${response.status}).`
             );
           }
         }
@@ -276,6 +313,7 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
       setSpecNameEn('');
       setSpecDescAr('');
       setSpecDescEn('');
+      setSpecNotes('');
       setShowAddSpecialty(false);
       setSpecFeedback({
         type: 'success',
@@ -295,6 +333,171 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
       });
     } finally {
       setSpecSaving(false);
+    }
+  };
+
+  const handleStartEditSpecialty = (spec: ManagementSpecialtyOption) => {
+    setEditingSpecId(spec.id);
+    setEditSpecNameAr(spec.name?.ar || '');
+    setEditSpecNameEn(spec.name?.en || '');
+    setEditSpecDescAr(spec.description?.ar || '');
+    setEditSpecDescEn(spec.description?.en || '');
+    setEditSpecNotes(spec.notes || '');
+    setSpecFeedback(null);
+  };
+
+  const handleCancelEditSpecialty = () => {
+    setEditingSpecId(null);
+    setEditSpecNameAr('');
+    setEditSpecNameEn('');
+    setEditSpecDescAr('');
+    setEditSpecDescEn('');
+    setEditSpecNotes('');
+  };
+
+  const handleSaveEditSpecialty = async (specId: string) => {
+    const cleanAr = editSpecNameAr.trim();
+    if (!cleanAr) {
+      setSpecFeedback({
+        type: 'error',
+        text: isAr ? 'اسم التخصص بالعربية مطلوب.' : 'Arabic specialty name is required.',
+      });
+      return;
+    }
+
+    const payload: UpdateSpecialtyPayload = {
+      id: specId,
+      nameAr: cleanAr,
+      nameEn: (editSpecNameEn || cleanAr).trim(),
+      descriptionAr: editSpecDescAr.trim(),
+      descriptionEn: editSpecDescEn.trim(),
+      notes: editSpecNotes.trim(),
+    };
+
+    setSpecBusyId(specId);
+    setSpecFeedback(null);
+
+    try {
+      if (typeof onUpdateSpecialty === 'function') {
+        await onUpdateSpecialty(payload);
+      } else {
+        const apiBase = getApiBase();
+        const response = await fetch(`${apiBase}/api/specialties/${encodeURIComponent(specId)}`, {
+          method: 'PUT',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({
+            name_ar: payload.nameAr,
+            name_en: payload.nameEn,
+            description_ar: payload.descriptionAr,
+            description_en: payload.descriptionEn,
+            notes: payload.notes,
+          }),
+        });
+
+        const rawText = await response.text();
+        let data: { ok?: boolean; error?: string } = {};
+        if (rawText.trim()) {
+          try {
+            data = JSON.parse(rawText);
+          } catch {
+            throw new Error(
+              isAr ? `رد غير صالح من السيرفر (${response.status}).` : `Invalid response (${response.status}).`
+            );
+          }
+        }
+
+        if (!response.ok || data?.ok === false) {
+          throw new Error(
+            data?.error ||
+              (isAr
+                ? `تعذر تعديل التخصص (${response.status}).`
+                : `Failed to update specialty (${response.status}).`)
+          );
+        }
+      }
+
+      handleCancelEditSpecialty();
+      setSpecFeedback({
+        type: 'success',
+        text: isAr
+          ? `تم تحديث التخصص (${cleanAr}) بنجاح.`
+          : `Specialty (${payload.nameEn}) updated successfully.`,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      setSpecFeedback({
+        type: 'error',
+        text: msg || (isAr ? 'تعذر تحديث التخصص؛ تحقق من السيرفر.' : 'Failed to update specialty.'),
+      });
+    } finally {
+      setSpecBusyId(null);
+    }
+  };
+
+  const handleDeleteSpecialty = async (spec: ManagementSpecialtyOption) => {
+    const confirmMsg = isAr
+      ? `هل أنت متأكد من حذف التخصص "${spec.name?.ar || spec.id}"؟`
+      : `Are you sure you want to delete specialty "${spec.name?.en || spec.id}"?`;
+    if (typeof window !== 'undefined' && !window.confirm(confirmMsg)) {
+      return;
+    }
+
+    setSpecBusyId(spec.id);
+    setSpecFeedback(null);
+
+    try {
+      if (typeof onDeleteSpecialty === 'function') {
+        await onDeleteSpecialty(spec.id);
+      } else {
+        const apiBase = getApiBase();
+        const response = await fetch(`${apiBase}/api/specialties/${encodeURIComponent(spec.id)}`, {
+          method: 'DELETE',
+          headers: getAuthHeaders(),
+        });
+
+        const rawText = await response.text();
+        let data: { ok?: boolean; error?: string } = {};
+        if (rawText.trim()) {
+          try {
+            data = JSON.parse(rawText);
+          } catch {
+            throw new Error(
+              isAr ? `رد غير صالح من السيرفر (${response.status}).` : `Invalid response (${response.status}).`
+            );
+          }
+        }
+
+        if (!response.ok || data?.ok === false) {
+          throw new Error(
+            data?.error ||
+              (isAr
+                ? `تعذر حذف التخصص (${response.status}).`
+                : `Failed to delete specialty (${response.status}).`)
+          );
+        }
+      }
+
+      if (editingSpecId === spec.id) {
+        handleCancelEditSpecialty();
+      }
+      if (accSpecialtyId === spec.id) {
+        onChangeAccSpecialtyId('');
+      }
+
+      setSpecFeedback({
+        type: 'success',
+        text: isAr
+          ? `تم حذف التخصص (${spec.name?.ar || spec.id}) بنجاح.`
+          : `Specialty (${spec.name?.en || spec.id}) deleted successfully.`,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      setSpecFeedback({
+        type: 'error',
+        text: msg || (isAr ? 'تعذر حذف التخصص؛ تحقق من السيرفر.' : 'Failed to delete specialty.'),
+      });
+    } finally {
+      setSpecBusyId(null);
     }
   };
 
@@ -376,18 +579,13 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
             }`}
           >
             <Download className="h-3.5 w-3.5 shrink-0" />
-            <span>
-              {isAr ? 'تحميل التقرير الشهري (PDF)' : 'Download Monthly Report (PDF)'}
-            </span>
+            <span>{isAr ? 'تحميل التقرير الشهري (PDF)' : 'Download Monthly Report (PDF)'}</span>
           </button>
         </div>
       </div>
 
       <div className="p-4 sm:p-6">
-        <form
-          onSubmit={onCreateAccount}
-          className={`mb-6 space-y-4 p-4 sm:p-5 ${subCardClasses}`}
-        >
+        <form onSubmit={onCreateAccount} className={`mb-6 space-y-4 p-4 sm:p-5 ${subCardClasses}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div
               className={`flex items-center gap-2 text-xs font-black ${
@@ -397,7 +595,7 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
               <UserPlus className="h-4 w-4" />
               <span>{isAr ? 'إضافة حساب وكادر جديد' : 'Add New Account & Staff'}</span>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               <span
                 className={`text-xs font-semibold ${
                   darkModeActive ? 'text-neutral-300' : 'text-[#4a0e1c]'
@@ -407,6 +605,29 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
                   ? 'اسم المستخدم المُدخل هنا هو نفسه اسم المستخدم لتسجيل الدخول إلى النظام.'
                   : 'The username entered here is the login username for the system.'}
               </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowManageSpecialties((prev) => !prev);
+                  setSpecFeedback(null);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-black transition ${
+                  darkModeActive
+                    ? 'border-[#d89aa8]/45 bg-[#121212] text-[#f9dce2] hover:bg-[#240b12]'
+                    : 'border-[#d89aa8] bg-white text-[#5c1222] hover:bg-[#fdf2f4]'
+                }`}
+              >
+                <Stethoscope className="h-3.5 w-3.5" />
+                <span>
+                  {showManageSpecialties
+                    ? isAr
+                      ? 'إخفاء التخصصات'
+                      : 'Hide Specialties'
+                    : isAr
+                      ? `إدارة التخصصات (${safeSpecialties.length})`
+                      : `Manage Specialties (${safeSpecialties.length})`}
+                </span>
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -464,7 +685,7 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
               >
                 {isAr ? 'بيانات التخصص الطبي الجديد' : 'New Medical Specialty Details'}
               </div>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
                 <input
                   type="text"
                   value={specNameAr}
@@ -493,6 +714,14 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
                   placeholder={isAr ? 'وصف مختصر (إنجليزي)' : 'Short Description (EN)'}
                   className={compactInputClasses}
                 />
+                <input
+                  type="text"
+                  name="notes"
+                  value={specNotes}
+                  onChange={(e) => setSpecNotes(e.target.value)}
+                  placeholder={isAr ? 'ملاحظات (notes)' : 'Notes (notes)'}
+                  className={compactInputClasses}
+                />
               </div>
               <div className="flex items-center justify-end gap-2">
                 <button
@@ -514,6 +743,164 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
                   </span>
                 </button>
               </div>
+            </div>
+          )}
+
+          {showManageSpecialties && (
+            <div
+              className={`space-y-3 rounded-xl border p-3.5 ${
+                darkModeActive
+                  ? 'border-[#d89aa8]/35 bg-[#121212]/90'
+                  : 'border-[#e3a7b5] bg-[#fdf2f4]/60'
+              }`}
+            >
+              <div
+                className={`text-xs font-black ${
+                  darkModeActive ? 'text-[#f9dce2]' : 'text-[#4a0e1c]'
+                }`}
+              >
+                {isAr ? 'التخصصات الطبية المعتمدة (تعديل / حذف)' : 'Medical Specialties (Edit / Delete)'}
+              </div>
+
+              {safeSpecialties.length === 0 ? (
+                <div className="py-2 text-xs opacity-75">
+                  {isAr ? 'لا توجد تخصصات مسجلة حالياً.' : 'No specialties registered yet.'}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                  {safeSpecialties.map((spec) => {
+                    const isEditing = editingSpecId === spec.id;
+                    const isBusy = specBusyId === spec.id;
+
+                    return (
+                      <div
+                        key={spec.id}
+                        className={`rounded-xl border p-3 ${
+                          darkModeActive
+                            ? 'border-[#262626] bg-[#171717]'
+                            : 'border-[#e3a7b5] bg-white'
+                        }`}
+                      >
+                        {isEditing ? (
+                          <div className="space-y-2">
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                              <input
+                                type="text"
+                                value={editSpecNameAr}
+                                onChange={(e) => setEditSpecNameAr(e.target.value)}
+                                placeholder={isAr ? 'الاسم (عربي) *' : 'Name (AR) *'}
+                                className={compactInputClasses}
+                              />
+                              <input
+                                type="text"
+                                value={editSpecNameEn}
+                                onChange={(e) => setEditSpecNameEn(e.target.value)}
+                                placeholder={isAr ? 'الاسم (إنجليزي)' : 'Name (EN)'}
+                                className={compactInputClasses}
+                              />
+                              <input
+                                type="text"
+                                value={editSpecDescAr}
+                                onChange={(e) => setEditSpecDescAr(e.target.value)}
+                                placeholder={isAr ? 'الوصف (عربي)' : 'Description (AR)'}
+                                className={compactInputClasses}
+                              />
+                              <input
+                                type="text"
+                                value={editSpecDescEn}
+                                onChange={(e) => setEditSpecDescEn(e.target.value)}
+                                placeholder={isAr ? 'الوصف (إنجليزي)' : 'Description (EN)'}
+                                className={compactInputClasses}
+                              />
+                              <input
+                                type="text"
+                                name="notes"
+                                value={editSpecNotes}
+                                onChange={(e) => setEditSpecNotes(e.target.value)}
+                                placeholder={isAr ? 'ملاحظات (notes)' : 'Notes (notes)'}
+                                className={compactInputClasses}
+                              />
+                            </div>
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleSaveEditSpecialty(spec.id)}
+                                style={primaryBtnStyle}
+                                className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-black text-white disabled:opacity-60"
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                                <span>{isAr ? 'حفظ التعديل' : 'Save'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={handleCancelEditSpecialty}
+                                className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                                <span>{isAr ? 'إلغاء' : 'Cancel'}</span>
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="font-black">
+                                {spec.name?.[language] || spec.name?.ar || spec.name?.en}
+                              </div>
+                              <div className="text-[11px] opacity-75">
+                                {language === 'ar' ? spec.name?.en : spec.name?.ar}
+                              </div>
+                              {(spec.description?.ar || spec.description?.en) && (
+                                <div className="mt-1 text-[11px] opacity-80">
+                                  {spec.description?.[language] ||
+                                    spec.description?.ar ||
+                                    spec.description?.en}
+                                </div>
+                              )}
+                              {spec.notes && (
+                                <div className="mt-1 text-[11px] font-semibold opacity-90">
+                                  {isAr ? 'ملاحظات: ' : 'Notes: '}
+                                  {spec.notes}
+                                </div>
+                              )}
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleStartEditSpecialty(spec)}
+                                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-black transition ${
+                                  darkModeActive
+                                    ? 'border-[#d89aa8]/45 bg-[#a8324c]/20 text-[#f9dce2] hover:bg-[#a8324c]/30'
+                                    : 'border-[#d89aa8] bg-[#fdf2f4] text-[#5c1222] hover:bg-[#f9dce2]'
+                                }`}
+                              >
+                                <Edit3 className="h-3.5 w-3.5" />
+                                <span>{isAr ? 'تعديل' : 'Edit'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleDeleteSpecialty(spec)}
+                                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-black transition disabled:opacity-60 ${
+                                  darkModeActive
+                                    ? 'border-rose-500/45 bg-rose-950/65 text-rose-200 hover:bg-rose-900/75'
+                                    : 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100'
+                                }`}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                <span>{isAr ? 'حذف' : 'Delete'}</span>
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 

@@ -292,16 +292,12 @@ app.get('/api/specialties', async (req, res) => {
 app.post('/api/specialties', async (req, res) => {
   try {
     const body = req.body || {};
-    const nameAr = String(
-      body.name_ar ?? body.nameAr ?? body.name?.ar ?? ''
-    ).trim();
+    const nameAr = String(body.name_ar ?? body.nameAr ?? body.name?.ar ?? '').trim();
     if (!nameAr) {
       return res.status(400).json({ ok: false, error: 'اسم التخصص بالعربية مطلوب' });
     }
 
-    const nameEn = String(
-      body.name_en ?? body.nameEn ?? body.name?.en ?? nameAr
-    ).trim();
+    const nameEn = String(body.name_en ?? body.nameEn ?? body.name?.en ?? nameAr).trim();
     const descAr = String(
       body.description_ar ?? body.descriptionAr ?? body.description?.ar ?? 'تخصص طبي معتمد في المركز'
     ).trim();
@@ -554,25 +550,15 @@ app.get('/api/doctors', async (req, res) => {
 app.post('/api/doctors', async (req, res) => {
   try {
     const body = req.body || {};
-    const nameAr = String(
-      body.name_ar ?? body.nameAr ?? body.name?.ar ?? ''
-    ).trim();
+    const nameAr = String(body.name_ar ?? body.nameAr ?? body.name?.ar ?? '').trim();
     if (!nameAr) {
       return res.status(400).json({ ok: false, error: 'اسم الطبيب بالعربية مطلوب' });
     }
 
-    const nameEn = String(
-      body.name_en ?? body.nameEn ?? body.name?.en ?? nameAr
-    ).trim();
-    const specialtyId = String(
-      body.specialty_id ?? body.specialtyId ?? 'dentistry'
-    ).trim();
-    const titleAr = String(
-      body.title_ar ?? body.titleAr ?? body.title?.ar ?? 'طبيب اختصاصي'
-    ).trim();
-    const titleEn = String(
-      body.title_en ?? body.titleEn ?? body.title?.en ?? 'Specialist'
-    ).trim();
+    const nameEn = String(body.name_en ?? body.nameEn ?? body.name?.en ?? nameAr).trim();
+    const specialtyId = String(body.specialty_id ?? body.specialtyId ?? 'dentistry').trim();
+    const titleAr = String(body.title_ar ?? body.titleAr ?? body.title?.ar ?? 'طبيب اختصاصي').trim();
+    const titleEn = String(body.title_en ?? body.titleEn ?? body.title?.en ?? 'Specialist').trim();
     const scheduleAr = String(
       body.schedule_ar ?? body.scheduleAr ?? body.schedule?.ar ?? 'يومياً (9 ص - 5 م)'
     ).trim();
@@ -588,8 +574,7 @@ app.post('/api/doctors', async (req, res) => {
     const rawUsername = String(body.username || '')
       .trim()
       .toLowerCase();
-    const username =
-      rawUsername || `doc_${id}_${Date.now().toString(36).slice(-4)}`;
+    const username = rawUsername || `doc_${id}_${Date.now().toString(36).slice(-4)}`;
 
     await db
       .prepare(`
@@ -666,6 +651,41 @@ app.patch('/api/doctors/:id', async (req, res) => {
   } catch (err) {
     console.error('Error in PATCH /api/doctors/:id:', err);
     return res.status(500).json({ ok: false, error: err?.message || 'Update doctor error' });
+  }
+});
+
+app.delete('/api/doctors/:id', async (req, res) => {
+  try {
+    if (!isAdminRequest(req)) {
+      return res.status(403).json({ ok: false, error: 'غير مخوّل لحذف الأطباء' });
+    }
+
+    const docId = String(req.params.id || '').trim();
+    if (!docId) {
+      return res.status(400).json({ ok: false, error: 'معرف الطبيب مطلوب' });
+    }
+
+    const existing = await db.prepare('SELECT * FROM doctors WHERE id = ?').get(docId);
+    if (!existing) {
+      return res.status(404).json({ ok: false, error: 'الطبيب غير موجود' });
+    }
+
+    await db.prepare('DELETE FROM users WHERE doctor_id = ?').run(docId);
+    await db.prepare('DELETE FROM doctors WHERE id = ?').run(docId);
+
+    await recordAuditLog({
+      actorUsername: String(req.headers['x-actor-username'] || 'admin'),
+      actorRole: 'ADMIN',
+      action: 'DELETE_DOCTOR',
+      entityType: 'doctor',
+      entityId: docId,
+      details: `حذف الطبيب (${docId}): ${existing.name_ar}`,
+    });
+
+    return res.json({ ok: true, deletedId: docId });
+  } catch (err) {
+    console.error('Error in DELETE /api/doctors/:id:', err);
+    return res.status(500).json({ ok: false, error: err?.message || 'Delete doctor error' });
   }
 });
 
@@ -1044,8 +1064,12 @@ app.post('/api/users', async (req, res) => {
 
     const cleanUsername = String(username || '').trim().toLowerCase();
     const cleanPassword = String(password || '');
-    const fullNameAr = String(fullName?.ar || cleanUsername).trim();
-    const fullNameEn = String(fullName?.en || fullNameAr).trim();
+    const fullNameAr = String(
+      typeof fullName === 'string' ? fullName : fullName?.ar || fullName?.en || cleanUsername
+    ).trim();
+    const fullNameEn = String(
+      typeof fullName === 'string' ? fullName : fullName?.en || fullName?.ar || fullNameAr
+    ).trim();
 
     if (!cleanUsername || !cleanPassword) {
       return res.status(400).json({
@@ -1065,13 +1089,14 @@ app.post('/api/users', async (req, res) => {
       });
     }
 
+    const safeRole = String(role || 'DOCTOR').toUpperCase();
     const id = await nextSequentialId('users');
     let resolvedDoctorId = doctorId || null;
     let resolvedStaffId = staffId || null;
-    const resolvedSpecialtyId = role === 'DOCTOR' ? specialtyId || 'dentistry' : null;
+    const resolvedSpecialtyId = safeRole === 'DOCTOR' ? specialtyId || 'dentistry' : null;
     const cleanPhone = String(phone || '—').trim() || '—';
 
-    if (role === 'DOCTOR') {
+    if (safeRole === 'DOCTOR') {
       resolvedDoctorId = resolvedDoctorId || (await nextSequentialId('doctors'));
       await db
         .prepare(`
@@ -1090,7 +1115,7 @@ app.post('/api/users', async (req, res) => {
           String(schedule || 'Daily (9 AM - 5 PM)'),
           cleanPhone
         );
-    } else if (role === 'RECEPTIONIST') {
+    } else if (safeRole === 'RECEPTIONIST') {
       resolvedStaffId = resolvedStaffId || (await nextSequentialId('reception_staff'));
       await db
         .prepare(`
@@ -1106,7 +1131,7 @@ app.post('/api/users', async (req, res) => {
           cleanPhone,
           String(shift || 'MORNING')
         );
-    } else if (role === 'NURSE') {
+    } else if (safeRole === 'NURSE') {
       resolvedStaffId = resolvedStaffId || (await nextSequentialId('nursing_staff'));
       await db
         .prepare(`
@@ -1131,7 +1156,7 @@ app.post('/api/users', async (req, res) => {
       RECEPTIONIST: 'STAFF_ACCOUNT',
       PATIENT: 'PATIENT_ACCOUNT',
     };
-    const accountCategory = categoryMap[role] || 'STAFF_ACCOUNT';
+    const accountCategory = categoryMap[safeRole] || 'STAFF_ACCOUNT';
 
     await db
       .prepare(
@@ -1144,7 +1169,7 @@ app.post('/api/users', async (req, res) => {
         id,
         cleanUsername,
         cleanPassword,
-        role,
+        safeRole,
         accountCategory,
         fullNameAr,
         fullNameEn,
@@ -1160,15 +1185,16 @@ app.post('/api/users', async (req, res) => {
       action: 'CREATE_USER',
       entityType: 'user',
       entityId: id,
-      details: `إضافة حساب (${role}): ${fullNameAr} (${cleanUsername})`,
+      details: `إضافة حساب (${safeRole}): ${fullNameAr} (${cleanUsername})`,
     });
 
     return res.status(201).json({
       ok: true,
+      id,
       account: {
         id,
         username: cleanUsername,
-        role,
+        role: safeRole,
         fullName: { ar: fullNameAr, en: fullNameEn },
         specialtyId: resolvedSpecialtyId,
         doctorId: resolvedDoctorId,
@@ -1179,6 +1205,54 @@ app.post('/api/users', async (req, res) => {
   } catch (err) {
     console.error('Error in POST /api/users:', err);
     return res.status(500).json({ ok: false, error: err?.message || 'Create user error' });
+  }
+});
+
+app.get('/api/collections/:name', async (req, res) => {
+  try {
+    const name = String(req.params.name || '').trim();
+    if (!ALLOWED_COLLECTIONS.has(name)) {
+      return res.status(400).json({ ok: false, error: 'Invalid collection name' });
+    }
+    const row = await db
+      .prepare('SELECT payload_json, updated_at FROM app_collections WHERE collection_name = ?')
+      .get(name);
+    return res.json({
+      ok: true,
+      collection: name,
+      payload: row ? parseJsonSafe(row.payload_json, null) : null,
+      updatedAt: row?.updated_at || null,
+    });
+  } catch (err) {
+    console.error('Error in GET /api/collections/:name:', err);
+    return res.status(500).json({ ok: false, error: err?.message || 'Get collection error' });
+  }
+});
+
+app.put('/api/collections/:name', async (req, res) => {
+  try {
+    const name = String(req.params.name || '').trim();
+    if (!ALLOWED_COLLECTIONS.has(name)) {
+      return res.status(400).json({ ok: false, error: 'Invalid collection name' });
+    }
+    const payload = req.body?.payload ?? null;
+    const payloadJson = JSON.stringify(payload);
+    const nowIso = new Date().toISOString();
+
+    await db
+      .prepare(`
+        INSERT INTO app_collections (collection_name, payload_json, updated_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT(collection_name) DO UPDATE SET
+          payload_json = excluded.payload_json,
+          updated_at = excluded.updated_at
+      `)
+      .run(name, payloadJson, nowIso);
+
+    return res.json({ ok: true, collection: name, updatedAt: nowIso });
+  } catch (err) {
+    console.error('Error in PUT /api/collections/:name:', err);
+    return res.status(500).json({ ok: false, error: err?.message || 'Save collection error' });
   }
 });
 

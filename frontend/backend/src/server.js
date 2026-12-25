@@ -77,7 +77,19 @@ async function ensurePatientsColumns() {
   }
 }
 
+async function ensureAnnouncementsColumns() {
+  try {
+    if (!(await db.hasColumn('announcements', 'style_json'))) {
+      await db.exec('ALTER TABLE announcements ADD COLUMN style_json TEXT');
+    }
+  } catch (err) {
+    console.error('Error ensuring announcements columns:', err);
+  }
+}
+
 async function initExtraSchema() {
+  const nowExpr = db.isPostgres ? 'CURRENT_TIMESTAMP' : "datetime('now')";
+
   await db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
@@ -91,7 +103,7 @@ async function initExtraSchema() {
       doctor_id TEXT,
       staff_id TEXT,
       patient_id TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      created_at TEXT NOT NULL DEFAULT (${nowExpr})
     );
 
     CREATE TABLE IF NOT EXISTS doctors (
@@ -106,7 +118,7 @@ async function initExtraSchema() {
       schedule_en TEXT NOT NULL DEFAULT 'Daily (9 AM - 5 PM)',
       phone TEXT NOT NULL DEFAULT '—',
       status TEXT NOT NULL DEFAULT 'AVAILABLE',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      created_at TEXT NOT NULL DEFAULT (${nowExpr})
     );
 
     CREATE TABLE IF NOT EXISTS reception_staff (
@@ -118,7 +130,7 @@ async function initExtraSchema() {
       shift TEXT NOT NULL DEFAULT 'MORNING',
       desk_name_ar TEXT NOT NULL DEFAULT 'مكتب الاستقبال والحجوزات',
       desk_name_en TEXT NOT NULL DEFAULT 'Reception & Appointments Desk',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      created_at TEXT NOT NULL DEFAULT (${nowExpr})
     );
 
     CREATE TABLE IF NOT EXISTS nursing_staff (
@@ -130,7 +142,7 @@ async function initExtraSchema() {
       shift TEXT NOT NULL DEFAULT 'MORNING',
       unit_name_ar TEXT NOT NULL DEFAULT 'قسم التمريض والفرز',
       unit_name_en TEXT NOT NULL DEFAULT 'Nursing & Triage Unit',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      created_at TEXT NOT NULL DEFAULT (${nowExpr})
     );
 
     CREATE TABLE IF NOT EXISTS patients (
@@ -145,19 +157,34 @@ async function initExtraSchema() {
       priority TEXT NOT NULL DEFAULT 'ROUTINE',
       journey_stage TEXT NOT NULL DEFAULT 'BOOKED',
       vitals_json TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      created_at TEXT NOT NULL DEFAULT (${nowExpr})
     );
 
     CREATE TABLE IF NOT EXISTS app_collections (
       collection_name TEXT PRIMARY KEY,
       payload_json TEXT NOT NULL DEFAULT 'null',
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      updated_at TEXT NOT NULL DEFAULT (${nowExpr})
+    );
+
+    CREATE TABLE IF NOT EXISTS announcements (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      description TEXT,
+      type TEXT NOT NULL DEFAULT 'announcement',
+      image_url TEXT,
+      badge_text TEXT,
+      start_date TEXT,
+      end_date TEXT,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      style_json TEXT,
+      created_at TEXT NOT NULL DEFAULT (${nowExpr})
     );
   `);
 
   await ensureSpecialtiesColumns();
   await ensureUsersColumns();
   await ensurePatientsColumns();
+  await ensureAnnouncementsColumns();
 }
 
 async function recordAuditLog(_entry) {
@@ -176,6 +203,23 @@ function parseJsonSafe(raw, fallback = undefined) {
   } catch {
     return fallback;
   }
+}
+
+function normalizeAnnouncementRow(row) {
+  if (!row) return null;
+  return {
+    id: String(row.id),
+    title: String(row.title || ''),
+    description: row.description ?? null,
+    type: String(row.type || 'announcement'),
+    image_url: row.image_url ?? null,
+    badge_text: row.badge_text ?? null,
+    start_date: row.start_date ?? null,
+    end_date: row.end_date ?? null,
+    is_active: Boolean(row.is_active),
+    created_at: row.created_at ?? null,
+    style_config: parseJsonSafe(row.style_json, null),
+  };
 }
 
 async function nextSequentialId(tableName, width = 3) {
@@ -264,7 +308,7 @@ const app = express();
 const PORT = process.env.PORT || 4000;
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '6mb' }));
 
 app.get('/api/health', (req, res) => {
   res.json({
@@ -273,6 +317,213 @@ app.get('/api/health', (req, res) => {
     database: db.isPostgres ? 'neon-postgres' : 'sqlite',
     port: PORT,
   });
+});
+
+// --- الإعلانات والعروض المؤقتة ---
+app.get('/api/announcements', async (req, res) => {
+  try {
+    const rows = await db
+      .prepare('SELECT * FROM announcements ORDER BY created_at DESC, rowid DESC')
+      .all();
+    const now = Date.now();
+    const active = rows
+      .map(normalizeAnnouncementRow)
+      .filter((item) => {
+        if (!item || !item.is_active) return false;
+        if (!item.end_date) return true;
+        const exp = Date.parse(item.end_date);
+        return Number.isNaN(exp) || exp > now;
+      });
+    return res.json(active);
+  } catch (err) {
+    console.error('Error fetching public announcements:', err);
+    return res.status(500).json({ error: 'فشل جلب الإعلانات' });
+  }
+});
+
+app.get('/api/admin/announcements', async (req, res) => {
+  if (!isAdminRequest(req)) {
+    return res.status(403).json({ error: 'غير مصرح لك' });
+  }
+  try {
+    const rows = await db
+      .prepare('SELECT * FROM announcements ORDER BY created_at DESC, rowid DESC')
+      .all();
+    return res.json(rows.map(normalizeAnnouncementRow));
+  } catch (err) {
+    console.error('Error fetching admin announcements:', err);
+    return res.status(500).json({ error: 'فشل جلب الإعلانات' });
+  }
+});
+
+app.post('/api/announcements', async (req, res) => {
+  if (!isAdminRequest(req)) {
+    return res.status(403).json({ error: 'غير مصرح لك' });
+  }
+  const {
+    title,
+    description,
+    type,
+    image_url,
+    badge_text,
+    end_date,
+    is_active,
+    style_config,
+  } = req.body || {};
+  const cleanTitle = String(title || '').trim();
+  if (!cleanTitle) {
+    return res.status(400).json({ error: 'عنوان الإعلان مطلوب' });
+  }
+
+  try {
+    const id = `ann_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const activeInt = is_active === false || is_active === 0 ? 0 : 1;
+    const createdAt = new Date().toISOString();
+    const styleJson = style_config ? JSON.stringify(style_config) : null;
+
+    await db
+      .prepare(
+        `INSERT INTO announcements (
+          id, title, description, type, image_url, badge_text, start_date, end_date, is_active, style_json, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        id,
+        cleanTitle,
+        description ? String(description).trim() : null,
+        String(type || 'announcement'),
+        image_url ? String(image_url) : null,
+        badge_text ? String(badge_text).trim() : null,
+        createdAt,
+        end_date ? String(end_date) : null,
+        activeInt,
+        styleJson,
+        createdAt
+      );
+
+    const created = await db.prepare('SELECT * FROM announcements WHERE id = ?').get(id);
+    return res.status(201).json(normalizeAnnouncementRow(created));
+  } catch (err) {
+    console.error('Error creating announcement:', err);
+    return res.status(500).json({ error: 'فشل إنشاء الإعلان' });
+  }
+});
+
+app.put('/api/announcements/:id', async (req, res) => {
+  if (!isAdminRequest(req)) {
+    return res.status(403).json({ error: 'غير مصرح لك' });
+  }
+  const id = String(req.params.id || '').trim();
+  try {
+    const existing = await db.prepare('SELECT * FROM announcements WHERE id = ?').get(id);
+    if (!existing) {
+      return res.status(404).json({ error: 'الإعلان غير موجود' });
+    }
+
+    const body = req.body || {};
+    const cleanTitle =
+      body.title !== undefined ? String(body.title).trim() : String(existing.title || '');
+    if (!cleanTitle) {
+      return res.status(400).json({ error: 'عنوان الإعلان مطلوب' });
+    }
+
+    const nextDesc =
+      body.description !== undefined
+        ? body.description
+          ? String(body.description).trim()
+          : null
+        : existing.description;
+    const nextType = body.type ? String(body.type) : existing.type;
+    const nextBadge =
+      body.badge_text !== undefined
+        ? body.badge_text
+          ? String(body.badge_text).trim()
+          : null
+        : existing.badge_text;
+    const nextImage =
+      body.image_url !== undefined
+        ? body.image_url
+          ? String(body.image_url)
+          : null
+        : existing.image_url;
+    const nextEndDate =
+      body.end_date !== undefined
+        ? body.end_date
+          ? String(body.end_date)
+          : null
+        : existing.end_date;
+    const nextActive =
+      body.is_active !== undefined ? (body.is_active ? 1 : 0) : existing.is_active;
+    const nextStyleJson =
+      body.style_config !== undefined ? JSON.stringify(body.style_config) : existing.style_json;
+
+    await db
+      .prepare(
+        `UPDATE announcements
+         SET title = ?, description = ?, type = ?, image_url = ?, badge_text = ?,
+             end_date = ?, is_active = ?, style_json = ?
+         WHERE id = ?`
+      )
+      .run(
+        cleanTitle,
+        nextDesc,
+        nextType,
+        nextImage,
+        nextBadge,
+        nextEndDate,
+        nextActive,
+        nextStyleJson,
+        id
+      );
+
+    const updated = await db.prepare('SELECT * FROM announcements WHERE id = ?').get(id);
+    return res.json(normalizeAnnouncementRow(updated));
+  } catch (err) {
+    console.error('Error updating announcement:', err);
+    return res.status(500).json({ error: 'فشل تعديل الإعلان' });
+  }
+});
+
+app.patch('/api/announcements/:id', async (req, res) => {
+  if (!isAdminRequest(req)) {
+    return res.status(403).json({ error: 'غير مصرح لك' });
+  }
+  const id = String(req.params.id || '').trim();
+  const { is_active } = req.body || {};
+  try {
+    const existing = await db.prepare('SELECT * FROM announcements WHERE id = ?').get(id);
+    if (!existing) {
+      return res.status(404).json({ error: 'الإعلان غير موجود' });
+    }
+    const nextActive =
+      is_active !== undefined ? (is_active ? 1 : 0) : existing.is_active ? 0 : 1;
+
+    await db.prepare('UPDATE announcements SET is_active = ? WHERE id = ?').run(nextActive, id);
+
+    const updated = await db.prepare('SELECT * FROM announcements WHERE id = ?').get(id);
+    return res.json(normalizeAnnouncementRow(updated));
+  } catch (err) {
+    console.error('Error updating announcement:', err);
+    return res.status(500).json({ error: 'فشل تحديث الإعلان' });
+  }
+});
+
+app.delete('/api/announcements/:id', async (req, res) => {
+  if (!isAdminRequest(req)) {
+    return res.status(403).json({ error: 'غير مصرح لك' });
+  }
+  const id = String(req.params.id || '').trim();
+  try {
+    const existing = await db.prepare('SELECT id FROM announcements WHERE id = ?').get(id);
+    if (!existing) {
+      return res.status(404).json({ error: 'الإعلان غير موجود' });
+    }
+    await db.prepare('DELETE FROM announcements WHERE id = ?').run(id);
+    return res.json({ success: true, id });
+  } catch (err) {
+    console.error('Error deleting announcement:', err);
+    return res.status(500).json({ error: 'فشل حذف الإعلان' });
+  }
 });
 
 app.get('/api/audit-logs', async (req, res) => {

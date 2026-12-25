@@ -7,6 +7,7 @@ import { useBackNavigation } from '../hooks/useBackNavigation.ts';
 import { CENTER_INFO } from '../data/initialData';
 import { WelcomeGate } from './WelcomeGate';
 import { AppHeader } from './AppHeader';
+import { AnnouncementsSection } from './AnnouncementsSection';
 import { PatientBookingSection } from './PatientBookingSection';
 import { ReceptionSection } from './ReceptionSection';
 import type { WaitlistDepositOffer, WaitlistEntryItem } from './ReceptionSection';
@@ -180,6 +181,8 @@ export const MedicalCenterApp: React.FC = () => {
       session?.fullName?.[language] || session?.fullName?.ar || session?.username || fallback,
     [session, language]
   );
+
+  const [announcementsRefreshKey, setAnnouncementsRefreshKey] = useState(0);
 
   const [emergencyNotice, setEmergencyNotice] = useState<string | null>(() => {
     try {
@@ -1149,6 +1152,14 @@ export const MedicalCenterApp: React.FC = () => {
             </section>
           )}
 
+          <AnnouncementsSection
+            language={language}
+            isDark={isDark}
+            cardClasses={cardClasses}
+            subCardClasses={subCardClasses}
+            refreshTrigger={announcementsRefreshKey}
+          />
+
           {(activeViewRole === 'PATIENT' ||
             (activeViewRole === 'ADMIN' && ['ALL', 'PATIENT'].includes(adminOverviewTab))) && (
             <PatientBookingSection
@@ -1241,16 +1252,15 @@ export const MedicalCenterApp: React.FC = () => {
               )}
               specialties={specialties}
               doctors={activeDoctorsList.map((doc) => ({
-  id: doc.id,
-  name: doc.name,
-  specialtyId: doc.specialtyId || activeSpecialty.id,
-  schedule: data.getDoctorSchedule(doc as never),
-  status: doc.status,
-  slots: data.getDoctorAvailableSlots
-    ? data.getDoctorAvailableSlots(doc as never)
-    : undefined,
-}))}
-
+                id: doc.id,
+                name: doc.name,
+                specialtyId: doc.specialtyId || activeSpecialty.id,
+                schedule: data.getDoctorSchedule(doc as never),
+                status: doc.status,
+                slots: data.getDoctorAvailableSlots
+                  ? data.getDoctorAvailableSlots(doc as never)
+                  : undefined,
+              }))}
               confirmedPaymentsMap={data.confirmedPaymentsMap}
               stageLabels={STAGE_LABELS}
               currencyLabel={currencyLabel}
@@ -1500,6 +1510,8 @@ export const MedicalCenterApp: React.FC = () => {
               cardClasses={cardClasses}
               subCardClasses={subCardClasses}
               compactInputClasses={compactInputClasses}
+              inputClasses={inputClasses}
+              onAnnouncementsChanged={() => setAnnouncementsRefreshKey((k) => k + 1)}
               roleLabels={ROLE_LABELS}
               staffAccountRoles={STAFF_ACCOUNT_ROLES}
               specialties={specialties || []}
@@ -1538,42 +1550,40 @@ export const MedicalCenterApp: React.FC = () => {
               accSchedule={accSchedule}
               onChangeAccSchedule={setAccSchedule}
               onCreateAccount={(e: React.FormEvent) => {
-  e.preventDefault();
-  if (!accUsername.trim() || !accPassword.trim()) return;
-  const cleanPhone = accPhone.trim() || '0900000000';
-  const cleanSchedule = accSchedule.trim() || 'يومياً (9 ص - 5 م)';
-  const safeName = {
-    ar: accFullNameAr.trim() || accUsername.trim(),
-    en: accFullNameEn.trim() || accUsername.trim(),
-  };
+                e.preventDefault();
+                if (!accUsername.trim() || !accPassword.trim()) return;
+                const cleanPhone = accPhone.trim() || '0900000000';
+                const cleanSchedule = accSchedule.trim() || 'يومياً (9 ص - 5 م)';
+                const safeName = {
+                  ar: accFullNameAr.trim() || accUsername.trim(),
+                  en: accFullNameEn.trim() || accUsername.trim(),
+                };
 
-  void addAccount({
-    username: accUsername.trim(),
-    password: accPassword.trim(),
-    role: accRole,
-    fullName: safeName,
-    specialtyId: accRole === 'DOCTOR' ? accSpecialtyId : undefined,
-    phone: cleanPhone,
-    schedule: cleanSchedule,
-  } as never);
+                void addAccount({
+                  username: accUsername.trim(),
+                  password: accPassword.trim(),
+                  role: accRole,
+                  fullName: safeName,
+                  specialtyId: accRole === 'DOCTOR' ? accSpecialtyId : undefined,
+                  phone: cleanPhone,
+                  schedule: cleanSchedule,
+                } as never);
 
-  // لا تستدعِ addDoctor هنا لأن POST /api/users ينشئ سجل الطبيب في جدول doctors تلقائياً
-  if (accRole !== 'DOCTOR') {
-    addStaff({
-      name: safeName,
-      role: accRole,
-      specialtyId: accSpecialtyId,
-      shift: mapShiftToEnum(cleanSchedule),
-    } as never);
-  }
+                if (accRole !== 'DOCTOR') {
+                  addStaff({
+                    name: safeName,
+                    role: accRole,
+                    specialtyId: accSpecialtyId,
+                    shift: mapShiftToEnum(cleanSchedule),
+                  } as never);
+                }
 
-  setAccUsername('');
-  setAccPassword('');
-  setAccFullNameAr('');
-  setAccFullNameEn('');
-  setAccPhone('');
-}}
-
+                setAccUsername('');
+                setAccPassword('');
+                setAccFullNameAr('');
+                setAccFullNameEn('');
+                setAccPhone('');
+              }}
               onCreateSpecialty={handleCreateSpecialty}
               onUpdateSpecialty={handleUpdateSpecialty}
               onDeleteSpecialty={handleDeleteSpecialty}

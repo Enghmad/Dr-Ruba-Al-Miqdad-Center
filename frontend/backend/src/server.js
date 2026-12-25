@@ -120,7 +120,9 @@ async function ensureAnnouncementsColumns() {
 
 async function initExtraSchema() {
   const nowExpr = db.isPostgres ? 'CURRENT_TIMESTAMP' : "datetime('now')";
-  const announcementsIdType = db.isPostgres ? 'UUID PRIMARY KEY DEFAULT gen_random_uuid()' : 'TEXT PRIMARY KEY';
+  const announcementsIdType = db.isPostgres
+    ? 'UUID PRIMARY KEY DEFAULT gen_random_uuid()'
+    : 'TEXT PRIMARY KEY';
   const announcementsActiveType = db.isPostgres
     ? 'BOOLEAN NOT NULL DEFAULT TRUE'
     : 'INTEGER NOT NULL DEFAULT 1';
@@ -275,7 +277,7 @@ async function nextSequentialId(tableName, width = 3) {
 }
 
 async function getPatientsWithVisits() {
-  const rows = await db.prepare(`SELECT * FROM patients ${orderByCreatedOrId()}`).all();
+  const rows = await db.prepare(`SELECT * FROM patients ${orderByIdDesc()}`).all();
   const visitRows = await db.prepare(`SELECT * FROM visits ${orderByIdAsc()}`).all();
 
   const visitsByPatient = new Map();
@@ -810,12 +812,12 @@ app.post('/api/auth/register-admin', async (req, res) => {
 app.get('/api/bootstrap', async (_req, res) => {
   try {
     const specialties = await db.prepare('SELECT * FROM specialties').all();
-    const doctors = await db.prepare(`SELECT * FROM doctors ${orderByCreatedOrId()}`).all();
+    const doctors = await db.prepare(`SELECT * FROM doctors ${orderByIdDesc()}`).all();
     const receptionists = await db
-      .prepare(`SELECT * FROM reception_staff ${orderByCreatedOrId()}`)
+      .prepare(`SELECT * FROM reception_staff ${orderByIdDesc()}`)
       .all();
     const nurses = await db
-      .prepare(`SELECT * FROM nursing_staff ${orderByCreatedOrId()}`)
+      .prepare(`SELECT * FROM nursing_staff ${orderByIdDesc()}`)
       .all();
     const patients = await getPatientsWithVisits();
     const financials = await db
@@ -847,7 +849,7 @@ app.get('/api/bootstrap', async (_req, res) => {
 
 app.get('/api/doctors', async (_req, res) => {
   try {
-    const rows = await db.prepare(`SELECT * FROM doctors ${orderByCreatedOrId()}`).all();
+    const rows = await db.prepare(`SELECT * FROM doctors ${orderByIdDesc()}`).all();
     return res.json({ ok: true, doctors: rows });
   } catch (err) {
     console.error('Error in GET /api/doctors:', err);
@@ -1356,7 +1358,7 @@ app.get('/api/users', async (_req, res) => {
       .prepare(
         `SELECT id, username, role, account_category, full_name_ar, full_name_en,
                 specialty_id, doctor_id, staff_id, patient_id, created_at
-         FROM users ${orderByCreatedOrId()}`
+         FROM users ${orderByIdDesc()}`
       )
       .all();
     return res.json({ ok: true, users: rows });

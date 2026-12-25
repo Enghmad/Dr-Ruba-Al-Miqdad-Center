@@ -368,7 +368,7 @@ export const AnnouncementsSection: React.FC<AnnouncementsSectionProps> = ({
                         style={{ maxHeight: `${imgMaxH}px` }}
                         className="w-full object-contain transition duration-200 group-hover:scale-[1.01]"
                       />
-                      <span className="pointer-events-none absolute bottom-2.5 end-2.5 inline-flex items-center gap-1.5 rounded-lg bg-black/75 px-3 py-1.5 text-xs font-black text-white shadow">
+                      <span className="pointer-events-none absolute bottom-2.5 inset-e-2.5 inline-flex items-center gap-1.5 rounded-lg bg-black/75 px-3 py-1.5 text-xs font-black text-white shadow">
                         <Maximize2 className="h-3.5 w-3.5" />
                         {isAr ? 'فتح الصورة' : 'Open Image'}
                       </span>

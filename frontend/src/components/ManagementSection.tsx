@@ -127,16 +127,31 @@ const getApiBase = (): string =>
   (import.meta as unknown as { env?: Record<string, string> })?.env?.VITE_API_URL || '';
 
 const getAuthHeaders = (): Record<string, string> => {
-  const token =
-    typeof window !== 'undefined'
-      ? window.localStorage.getItem('token') ||
-        window.localStorage.getItem('auth_token') ||
-        ''
-      : '';
+  let actorUsername = 'admin';
+  let actorRole = 'ADMIN';
+  let token = '';
+
+  if (typeof window !== 'undefined') {
+    token =
+      window.localStorage.getItem('token') ||
+      window.localStorage.getItem('auth_token') ||
+      '';
+    try {
+      const rawSession = window.sessionStorage.getItem('mc_active_session_v1');
+      if (rawSession) {
+        const parsed = JSON.parse(rawSession) as { username?: string; role?: string };
+        if (parsed.username) actorUsername = parsed.username;
+        if (parsed.role) actorRole = parsed.role;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   return {
     'Content-Type': 'application/json',
-    'x-user-role': 'ADMIN',
-    'x-actor-username': 'ruba_001',
+    'x-user-role': actorRole,
+    'x-actor-username': actorUsername,
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 };
@@ -243,7 +258,9 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
     if (!cleanAr) {
       setSpecFeedback({
         type: 'error',
-        text: isAr ? 'يرجى إدخال اسم التخصص بالعربية.' : 'Please enter the Arabic specialty name.',
+        text: isAr
+          ? 'يرجى إدخال اسم التخصص بالعربية.'
+          : 'Please enter the Arabic specialty name.',
       });
       return;
     }
@@ -288,7 +305,9 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
             data = JSON.parse(rawText);
           } catch {
             throw new Error(
-              isAr ? `رد غير صالح من السيرفر (${response.status}).` : `Invalid response (${response.status}).`
+              isAr
+                ? `رد غير صالح من السيرفر (${response.status}).`
+                : `Invalid response (${response.status}).`
             );
           }
         }
@@ -401,7 +420,9 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
             data = JSON.parse(rawText);
           } catch {
             throw new Error(
-              isAr ? `رد غير صالح من السيرفر (${response.status}).` : `Invalid response (${response.status}).`
+              isAr
+                ? `رد غير صالح من السيرفر (${response.status}).`
+                : `Invalid response (${response.status}).`
             );
           }
         }
@@ -427,7 +448,9 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
       const msg = err instanceof Error ? err.message : '';
       setSpecFeedback({
         type: 'error',
-        text: msg || (isAr ? 'تعذر تحديث التخصص؛ تحقق من السيرفر.' : 'Failed to update specialty.'),
+        text:
+          msg ||
+          (isAr ? 'تعذر تحديث التخصص؛ تحقق من السيرفر.' : 'Failed to update specialty.'),
       });
     } finally {
       setSpecBusyId(null);
@@ -462,7 +485,9 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
             data = JSON.parse(rawText);
           } catch {
             throw new Error(
-              isAr ? `رد غير صالح من السيرفر (${response.status}).` : `Invalid response (${response.status}).`
+              isAr
+                ? `رد غير صالح من السيرفر (${response.status}).`
+                : `Invalid response (${response.status}).`
             );
           }
         }
@@ -494,7 +519,9 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
       const msg = err instanceof Error ? err.message : '';
       setSpecFeedback({
         type: 'error',
-        text: msg || (isAr ? 'تعذر حذف التخصص؛ تحقق من السيرفر.' : 'Failed to delete specialty.'),
+        text:
+          msg ||
+          (isAr ? 'تعذر حذف التخصص؛ تحقق من السيرفر.' : 'Failed to delete specialty.'),
       });
     } finally {
       setSpecBusyId(null);
@@ -564,7 +591,7 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
             </option>
             {safeDoctorsList.map((doc) => (
               <option key={doc.id} value={doc.id}>
-                {doc.name[language]}
+                {doc.name?.[language] || doc.name?.ar || doc.name?.en || doc.id}
               </option>
             ))}
           </select>
@@ -624,8 +651,8 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
                       ? 'إخفاء التخصصات'
                       : 'Hide Specialties'
                     : isAr
-                      ? `إدارة التخصصات (${safeSpecialties.length})`
-                      : `Manage Specialties (${safeSpecialties.length})`}
+                    ? `إدارة التخصصات (${safeSpecialties.length})`
+                    : `Manage Specialties (${safeSpecialties.length})`}
                 </span>
               </button>
               <button
@@ -647,8 +674,8 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
                       ? 'إغلاق إضافة التخصص'
                       : 'Close Specialty Form'
                     : isAr
-                      ? 'إضافة تخصص طبي'
-                      : 'Add Specialty'}
+                    ? 'إضافة تخصص طبي'
+                    : 'Add Specialty'}
                 </span>
               </button>
             </div>
@@ -662,8 +689,8 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
                     ? 'border-emerald-500/40 bg-emerald-950/60 text-emerald-200'
                     : 'border-emerald-300 bg-emerald-50 text-emerald-800'
                   : darkModeActive
-                    ? 'border-rose-500/40 bg-rose-950/60 text-rose-200'
-                    : 'border-rose-300 bg-rose-50 text-rose-800'
+                  ? 'border-rose-500/40 bg-rose-950/60 text-rose-200'
+                  : 'border-rose-300 bg-rose-50 text-rose-800'
               }`}
             >
               {specFeedback.text}
@@ -738,8 +765,8 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
                         ? 'جاري الحفظ...'
                         : 'Saving...'
                       : isAr
-                        ? 'حفظ التخصص'
-                        : 'Save Specialty'}
+                      ? 'حفظ التخصص'
+                      : 'Save Specialty'}
                   </span>
                 </button>
               </div>
@@ -759,7 +786,9 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
                   darkModeActive ? 'text-[#f9dce2]' : 'text-[#4a0e1c]'
                 }`}
               >
-                {isAr ? 'التخصصات الطبية المعتمدة (تعديل / حذف)' : 'Medical Specialties (Edit / Delete)'}
+                {isAr
+                  ? 'التخصصات الطبية المعتمدة (تعديل / حذف)'
+                  : 'Medical Specialties (Edit / Delete)'}
               </div>
 
               {safeSpecialties.length === 0 ? (
@@ -970,7 +999,7 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
               >
                 {safeSpecialties.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name[language]}
+                    {s.name?.[language] || s.name?.ar || s.name?.en || s.id}
                   </option>
                 ))}
               </select>

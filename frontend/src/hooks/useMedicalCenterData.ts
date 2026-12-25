@@ -39,6 +39,44 @@ export const parseDoctorSlots = (scheduleText: string, _isAr: boolean): string[]
   return parts.length > 0 ? parts : [];
 };
 
+type LocalizedInput =
+  | { ar?: string; en?: string }
+  | string
+  | null
+  | undefined;
+
+const pickLocalized = (
+  value: LocalizedInput,
+  language: 'ar' | 'en',
+  fallbackAr?: string,
+  fallbackEn?: string,
+  defaultText = ''
+): string => {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed) return trimmed;
+  } else if (value && typeof value === 'object') {
+    const preferred = language === 'ar' ? value.ar : value.en;
+    const alt = language === 'ar' ? value.en : value.ar;
+    if (typeof preferred === 'string' && preferred.trim()) return preferred.trim();
+    if (typeof alt === 'string' && alt.trim()) return alt.trim();
+  }
+  const fb = language === 'ar' ? fallbackAr : fallbackEn;
+  if (typeof fb === 'string' && fb.trim()) return fb.trim();
+  const fbAlt = language === 'ar' ? fallbackEn : fallbackAr;
+  if (typeof fbAlt === 'string' && fbAlt.trim()) return fbAlt.trim();
+  return defaultText;
+};
+
+const pickArText = (value: LocalizedInput, fallbackAr?: string): string => {
+  if (typeof value === 'string' && value.trim()) return value.trim();
+  if (value && typeof value === 'object') {
+    if (typeof value.ar === 'string' && value.ar.trim()) return value.ar.trim();
+    if (typeof value.en === 'string' && value.en.trim()) return value.en.trim();
+  }
+  return typeof fallbackAr === 'string' ? fallbackAr.trim() : '';
+};
+
 interface UseMedicalCenterDataParams {
   language: 'ar' | 'en';
   activeViewRole: UserRole;
@@ -46,29 +84,45 @@ interface UseMedicalCenterDataParams {
     patientId?: string;
     doctorId?: string;
     role: UserRole;
-    fullName: { ar: string; en: string };
+    fullName?: { ar?: string; en?: string };
   };
-  specialties: Array<{ id: string; name: { ar: string; en: string } }>;
+  specialties: Array<{
+    id: string;
+    name?: { ar?: string; en?: string };
+    name_ar?: string;
+    name_en?: string;
+  }>;
   doctors: Array<{
     id: string;
-    name: { ar: string; en: string };
-    title: { ar: string; en: string };
-    specialtyId: string;
-    schedule: { ar: string; en: string };
+    name?: { ar?: string; en?: string };
+    name_ar?: string;
+    name_en?: string;
+    title?: { ar?: string; en?: string };
+    title_ar?: string;
+    title_en?: string;
+    specialtyId?: string;
+    specialty_id?: string;
+    schedule?: { ar?: string; en?: string };
+    schedule_ar?: string;
+    schedule_en?: string;
     status?: string;
   }>;
   staff: Array<{
     id: string;
-    name: { ar: string; en: string };
-    position: { ar: string; en: string };
-    department: { ar: string; en: string };
-    phone: string;
+    name?: { ar?: string; en?: string };
+    name_ar?: string;
+    name_en?: string;
+    position?: { ar?: string; en?: string };
+    department?: { ar?: string; en?: string };
+    phone?: string;
   }>;
   accounts: Array<{
     id: string;
     username: string;
     role: UserRole;
-    fullName: { ar: string; en: string };
+    fullName?: { ar?: string; en?: string };
+    full_name_ar?: string;
+    full_name_en?: string;
     doctorId?: string;
   }>;
   patients: Patient[];
@@ -155,9 +209,9 @@ export function useMedicalCenterData(params: UseMedicalCenterDataParams) {
   const [scheduleOverrides, setScheduleOverrides] = useState<Record<string, string>>({});
   const [deletedKeys, setDeletedKeys] = useState<Record<string, boolean>>({});
   const [ownPatientIds, setOwnPatientIds] = useState<string[]>(() =>
-    session.patientId ? [session.patientId] : []
+    session?.patientId ? [session.patientId] : []
   );
-  const [myPatientId, setMyPatientId] = useState(session.patientId || '');
+  const [myPatientId, setMyPatientId] = useState(session?.patientId || '');
 
   const syncCollection = useCallback(async <T,>(collection: string, data: T) => {
     await persistToDatabase(collection, data, 'POST');
@@ -223,13 +277,13 @@ export function useMedicalCenterData(params: UseMedicalCenterDataParams) {
       ]);
       if (!mounted) return;
       const now = Date.now();
-      const activeNotifs = (notifs || [])
+      const activeNotifs = (Array.isArray(notifs) ? notifs : [])
         .map((n) => ({ ...n, createdAtMs: resolveNotifTime(n, now) }))
         .filter((n) => now - n.createdAtMs < NOTIFICATION_TTL_MS);
 
       setFinancialEdits(edits || {});
-      setDoctorCustomEntries(customDocs || []);
-      setPendingRequests(pending || []);
+      setDoctorCustomEntries(Array.isArray(customDocs) ? customDocs : []);
+      setPendingRequests(Array.isArray(pending) ? pending : []);
       setConfirmedPaymentsMap(confirmed || {});
       setReceptionRepliesMap(replies || {});
       setSypFinancialRecordIds(sypIds || {});
@@ -239,15 +293,22 @@ export function useMedicalCenterData(params: UseMedicalCenterDataParams) {
       prevNotifsJsonRef.current = JSON.stringify(activeNotifs);
       setPatientSessionsMap(sessions || {});
       setDoctorSlotsMap(savedSlots || {});
-      setWaitlistEntries(savedWaitlist || []);
+      setWaitlistEntries(Array.isArray(savedWaitlist) ? savedWaitlist : []);
     })();
     return () => {
       mounted = false;
     };
   }, []);
 
+  const safePatients = Array.isArray(patients) ? patients.filter(Boolean) : [];
+  const safeFinancials = Array.isArray(financials) ? financials.filter(Boolean) : [];
+  const safeAccounts = Array.isArray(accounts) ? accounts.filter(Boolean) : [];
+  const safeDoctors = Array.isArray(doctors) ? doctors.filter(Boolean) : [];
+  const safeStaff = Array.isArray(staff) ? staff.filter(Boolean) : [];
+  const safeSpecialties = Array.isArray(specialties) ? specialties.filter(Boolean) : [];
+
   useEffect(() => {
-    const json = JSON.stringify(patients);
+    const json = JSON.stringify(safePatients);
     if (json === lastPatientsSyncJsonRef.current) return;
     lastPatientsSyncJsonRef.current = json;
     try {
@@ -255,44 +316,47 @@ export function useMedicalCenterData(params: UseMedicalCenterDataParams) {
     } catch {
       // ignore storage errors
     }
-    void syncCollection('patients_registry', patients);
-  }, [patients, syncCollection]);
+    void syncCollection('patients_registry', safePatients);
+  }, [safePatients, syncCollection]);
 
   useEffect(() => {
-    const json = JSON.stringify(financials);
+    const json = JSON.stringify(safeFinancials);
     if (json === lastFinancialsSyncJsonRef.current) return;
     lastFinancialsSyncJsonRef.current = json;
-    void syncCollection('financial_records_snapshot', financials);
-  }, [financials, syncCollection]);
+    void syncCollection('financial_records_snapshot', safeFinancials);
+  }, [safeFinancials, syncCollection]);
 
   useEffect(() => {
-    const json = JSON.stringify(accounts);
+    const json = JSON.stringify(safeAccounts);
     if (json === lastAccountsSyncJsonRef.current) return;
     lastAccountsSyncJsonRef.current = json;
-    void syncCollection('accounts_registry', accounts);
-  }, [accounts, syncCollection]);
+    void syncCollection('accounts_registry', safeAccounts);
+  }, [safeAccounts, syncCollection]);
 
   useEffect(() => {
-    const json = JSON.stringify(doctors);
+    const json = JSON.stringify(safeDoctors);
     if (json === lastDoctorsSyncJsonRef.current) return;
     lastDoctorsSyncJsonRef.current = json;
-    void syncCollection('doctors_registry', doctors);
-  }, [doctors, syncCollection]);
+    void syncCollection('doctors_registry', safeDoctors);
+  }, [safeDoctors, syncCollection]);
 
   useEffect(() => {
-    const json = JSON.stringify(staff);
+    const json = JSON.stringify(safeStaff);
     if (json === lastStaffSyncJsonRef.current) return;
     lastStaffSyncJsonRef.current = json;
-    void syncCollection('staff_registry', staff);
-  }, [staff, syncCollection]);
+    void syncCollection('staff_registry', safeStaff);
+  }, [safeStaff, syncCollection]);
+
+  const sessionNameAr = session?.fullName?.ar || '';
+  const sessionNameEn = session?.fullName?.en || '';
 
   useEffect(() => {
     if (activeViewRole !== 'PATIENT') return;
-    const matched: string[] = session.patientId ? [session.patientId] : [];
-    const norm = (session.fullName.ar || session.fullName.en || '').trim().toLowerCase();
+    const matched: string[] = session?.patientId ? [session.patientId] : [];
+    const norm = (sessionNameAr || sessionNameEn || '').trim().toLowerCase();
     if (norm) {
-      patients.forEach((p) => {
-        if (p.fullName.trim().toLowerCase() === norm && !matched.includes(p.id)) {
+      safePatients.forEach((p) => {
+        if ((p.fullName || '').trim().toLowerCase() === norm && !matched.includes(p.id)) {
           matched.push(p.id);
         }
       });
@@ -302,25 +366,28 @@ export function useMedicalCenterData(params: UseMedicalCenterDataParams) {
       const next = matched.includes(prev) ? prev : matched[0] || '';
       return prev === next ? prev : next;
     });
-  }, [
-    session.patientId,
-    session.fullName.ar,
-    session.fullName.en,
-    activeViewRole,
-    patients,
-  ]);
+  }, [session?.patientId, sessionNameAr, sessionNameEn, activeViewRole, safePatients]);
 
   const getDoctorSchedule = useCallback(
-    (doc: (typeof doctors)[number]) =>
-      scheduleOverrides[doc.id] ||
-      scheduleOverrides[`name:${doc.name.ar.trim().toLowerCase()}`] ||
-      doc.schedule[language] ||
-      (isAr ? 'يومياً (9 ص - 5 م)' : 'Daily (9 AM - 5 PM)'),
+    (doc: (typeof safeDoctors)[number]) => {
+      const docNameAr = pickArText(doc?.name, doc?.name_ar).toLowerCase();
+      return (
+        scheduleOverrides[doc.id] ||
+        (docNameAr ? scheduleOverrides[`name:${docNameAr}`] : '') ||
+        pickLocalized(
+          doc?.schedule,
+          language,
+          doc?.schedule_ar,
+          doc?.schedule_en,
+          isAr ? 'يومياً (9 ص - 5 م)' : 'Daily (9 AM - 5 PM)'
+        )
+      );
+    },
     [scheduleOverrides, language, isAr]
   );
 
   const getDoctorAvailableSlots = useCallback(
-    (doc: (typeof doctors)[number]): string[] => {
+    (doc: (typeof safeDoctors)[number]): string[] => {
       if (Array.isArray(doctorSlotsMap[doc.id])) {
         return doctorSlotsMap[doc.id];
       }
@@ -342,20 +409,20 @@ export function useMedicalCenterData(params: UseMedicalCenterDataParams) {
   const consumeDoctorSlot = useCallback(
     (doctorId: string | undefined, slot: string | undefined) => {
       if (!doctorId || !slot) return;
-      const targetDoc = doctors.find((d) => d.id === doctorId);
+      const targetDoc = safeDoctors.find((d) => d.id === doctorId);
       const currentSlots = targetDoc ? getDoctorAvailableSlots(targetDoc) : doctorSlotsMap[doctorId] || [];
       const nextSlots = currentSlots.filter((s) => s !== slot);
       const nextMap = { ...doctorSlotsMap, [doctorId]: nextSlots };
       setDoctorSlotsMap(nextMap);
       void syncCollection('doctor_available_slots', nextMap);
     },
-    [doctors, getDoctorAvailableSlots, doctorSlotsMap, syncCollection]
+    [safeDoctors, getDoctorAvailableSlots, doctorSlotsMap, syncCollection]
   );
 
   const releaseDoctorSlot = useCallback(
     (doctorId: string | undefined, slot: string | undefined) => {
       if (!doctorId || !slot || slot.includes('تنسيق موعد لاحق')) return;
-      const targetDoc = doctors.find((d) => d.id === doctorId);
+      const targetDoc = safeDoctors.find((d) => d.id === doctorId);
       const currentSlots = targetDoc ? getDoctorAvailableSlots(targetDoc) : doctorSlotsMap[doctorId] || [];
       if (currentSlots.includes(slot)) return;
       const nextSlots = [...currentSlots, slot];
@@ -363,7 +430,7 @@ export function useMedicalCenterData(params: UseMedicalCenterDataParams) {
       setDoctorSlotsMap(nextMap);
       void syncCollection('doctor_available_slots', nextMap);
     },
-    [doctors, getDoctorAvailableSlots, doctorSlotsMap, syncCollection]
+    [safeDoctors, getDoctorAvailableSlots, doctorSlotsMap, syncCollection]
   );
 
   const handleJoinWaitlist = useCallback(
@@ -408,34 +475,57 @@ export function useMedicalCenterData(params: UseMedicalCenterDataParams) {
     [waitlistEntries, syncCollection]
   );
 
-  const activeDoctors = doctors.filter(
-    (d) => !deletedKeys[d.id] && !deletedKeys[`name:${d.name.ar.trim().toLowerCase()}`]
-  );
+  const activeDoctors = safeDoctors.filter((d) => {
+    const docNameAr = pickArText(d?.name, d?.name_ar).toLowerCase();
+    if (deletedKeys[d.id]) return false;
+    if (docNameAr && deletedKeys[`name:${docNameAr}`]) return false;
+    return true;
+  });
 
   const getPatientSessionsTimeline = (pt: Patient): PatientSessionRecord[] => {
     if (patientSessionsMap[pt.id]?.length) return patientSessionsMap[pt.id];
-    return (pt.visits || []).map((v, idx) => ({
-      id: v.id || `legacy-${pt.id}-${idx}`,
-      sessionNumber: idx + 1,
-      date: v.date || new Date().toISOString().slice(0, 10),
-      doctorName: v.doctorName || activeDoctorName || 'طبيب المركز',
-      specialtyName:
-        specialties.find((s) => s.id === (v.specialtyId || pt.specialtyId))?.name[language] ||
-        activeSpecialtyName,
-      diagnosis: v.diagnosis || '—',
-      healthStatus: STAGE_LABELS[pt.journeyStage][language],
-      medications: isAr ? 'لم يُذكر دواء مستقل في الجلسة' : 'No separate medication listed',
-      notes: v.notes || '—',
-      visualMarker: v.visualMarker,
-    }));
+    return (pt.visits || []).map((v, idx) => {
+      const matchedSpec = safeSpecialties.find(
+        (s) => s.id === (v.specialtyId || pt.specialtyId)
+      );
+      return {
+        id: v.id || `legacy-${pt.id}-${idx}`,
+        sessionNumber: idx + 1,
+        date: v.date || new Date().toISOString().slice(0, 10),
+        doctorName: v.doctorName || activeDoctorName || 'طبيب المركز',
+        specialtyName: matchedSpec
+          ? pickLocalized(
+              matchedSpec.name,
+              language,
+              matchedSpec.name_ar,
+              matchedSpec.name_en,
+              activeSpecialtyName
+            )
+          : activeSpecialtyName,
+        diagnosis: v.diagnosis || '—',
+        healthStatus: STAGE_LABELS[pt.journeyStage]?.[language] || pt.journeyStage,
+        medications: isAr ? 'لم يُذكر دواء مستقل في الجلسة' : 'No separate medication listed',
+        notes: v.notes || '—',
+        visualMarker: v.visualMarker,
+      };
+    });
   };
 
   const handleSubmitBookingRequest = (
     e: React.FormEvent,
-    selectedDoc?: (typeof doctors)[number]
+    selectedDoc?: (typeof safeDoctors)[number]
   ) => {
     e.preventDefault();
     if (!fullName.trim() || !symptoms.trim()) return;
+    const docLabel = selectedDoc
+      ? pickLocalized(
+          selectedDoc.name,
+          language,
+          selectedDoc.name_ar,
+          selectedDoc.name_en,
+          activeSpecialtyName
+        )
+      : activeSpecialtyName;
     const reqItem: PendingShamCashRequest = {
       requestId: `req-${Date.now()}`,
       fullName: fullName.trim(),
@@ -444,7 +534,7 @@ export function useMedicalCenterData(params: UseMedicalCenterDataParams) {
       specialtyId: activeSpecialtyId,
       specialtyName: activeSpecialtyName,
       doctorId: selectedDoc?.id,
-      doctorName: selectedDoc ? selectedDoc.name[language] : activeSpecialtyName,
+      doctorName: docLabel,
       preferredSlot,
       symptoms: symptoms.trim(),
       depositAmount: DEPOSIT_AMOUNT_SYP,
@@ -471,9 +561,16 @@ export function useMedicalCenterData(params: UseMedicalCenterDataParams) {
       hour: '2-digit',
       minute: '2-digit',
     });
-    const approver = canConfirmShamCashDeposit
-      ? `${session.fullName[language]} (${roleLabels[activeViewRole][language]})`
-      : session.fullName[language];
+    const sessionName = pickLocalized(
+      session?.fullName,
+      language,
+      session?.fullName?.ar,
+      session?.fullName?.en,
+      'مستخدم النظام'
+    );
+    const roleLabel = roleLabels[activeViewRole]?.[language] || activeViewRole;
+    const approver = canConfirmShamCashDeposit ? `${sessionName} (${roleLabel})` : sessionName;
+
     const created = registerWalkInPatient({
       fullName: reqItem.fullName,
       age: reqItem.age,
@@ -561,7 +658,7 @@ export function useMedicalCenterData(params: UseMedicalCenterDataParams) {
   };
 
   const allFinancialEntries: FinancialEntryItem[] = (
-    financials as unknown as FinancialEntryItem[]
+    safeFinancials as unknown as FinancialEntryItem[]
   ).map((item) =>
     item.id && financialEdits[item.id] ? { ...item, ...financialEdits[item.id] } : item
   );
@@ -569,8 +666,8 @@ export function useMedicalCenterData(params: UseMedicalCenterDataParams) {
   const isShamCashOrSypRecord = (rec: FinancialEntryItem) =>
     Boolean(
       (rec.id && sypFinancialRecordIds[rec.id]) ||
-        rec.patientName.includes('شام كاش') ||
-        rec.patientName.toLowerCase().includes('shamcash')
+        (rec.patientName || '').includes('شام كاش') ||
+        (rec.patientName || '').toLowerCase().includes('shamcash')
     );
 
   const getDoctorFinancialSummary = (docId?: string, docName?: string) => {
@@ -590,15 +687,22 @@ export function useMedicalCenterData(params: UseMedicalCenterDataParams) {
 
   const unifiedPeopleList: PersonProfileCard[] = (() => {
     const map = new Map<string, PersonProfileCard>();
+
     activeDoctors.forEach((doc) => {
-      const normKey = `name:${doc.name.ar.trim().toLowerCase()}`;
+      const docNameAr = pickArText(doc?.name, doc?.name_ar);
+      if (!docNameAr) return;
+      const normKey = `name:${docNameAr.toLowerCase()}`;
       const extra = profileDetailsMap[normKey] || {};
+      const matchedSpec = safeSpecialties.find((s) => s.id === (doc.specialtyId || doc.specialty_id));
+      const roleLabel = roleLabels?.DOCTOR?.[language] || 'طبيب';
       map.set(normKey, {
         key: doc.id,
-        name: doc.name[language],
-        roleLabel: roleLabels.DOCTOR[language],
-        position: doc.title[language],
-        specialty: specialties.find((s) => s.id === doc.specialtyId)?.name[language],
+        name: pickLocalized(doc?.name, language, doc?.name_ar, doc?.name_en, docNameAr),
+        roleLabel,
+        position: pickLocalized(doc?.title, language, doc?.title_ar, doc?.title_en, roleLabel),
+        specialty: matchedSpec
+          ? pickLocalized(matchedSpec.name, language, matchedSpec.name_ar, matchedSpec.name_en)
+          : undefined,
         phone: extra.phone,
         residence: extra.residence,
         credentials: extra.credentials,
@@ -608,37 +712,55 @@ export function useMedicalCenterData(params: UseMedicalCenterDataParams) {
         isDoctor: true,
       });
     });
-    staff
-      .filter(
-        (s) => !deletedKeys[s.id] && !deletedKeys[`name:${s.name.ar.trim().toLowerCase()}`]
-      )
+
+    safeStaff
+      .filter((st) => {
+        const stNameAr = pickArText(st?.name, st?.name_ar).toLowerCase();
+        if (!stNameAr) return false;
+        if (deletedKeys[st.id]) return false;
+        return !deletedKeys[`name:${stNameAr}`];
+      })
       .forEach((st) => {
-        const normKey = `name:${st.name.ar.trim().toLowerCase()}`;
+        const stNameAr = pickArText(st?.name, st?.name_ar);
+        const normKey = `name:${stNameAr.toLowerCase()}`;
         const ex = map.get(normKey);
+        const deptLabel = pickLocalized(st?.department, language, undefined, undefined, 'كادر');
         map.set(normKey, {
           key: ex?.key || st.id,
-          name: st.name[language],
-          roleLabel: ex?.roleLabel || st.department[language],
-          position: st.position[language],
-          phone: st.phone !== '—' ? st.phone : ex?.phone,
+          name: pickLocalized(st?.name, language, st?.name_ar, st?.name_en, stNameAr),
+          roleLabel: ex?.roleLabel || deptLabel,
+          position: pickLocalized(st?.position, language, undefined, undefined, deptLabel),
+          phone: st.phone && st.phone !== '—' ? st.phone : ex?.phone,
           doctorId: ex?.doctorId,
           staffId: st.id,
           isDoctor: ex?.isDoctor || false,
           schedule: ex?.schedule,
         });
       });
-    accounts
-      .filter(
-        (a) => !deletedKeys[a.id] && !deletedKeys[`name:${a.fullName.ar.trim().toLowerCase()}`]
-      )
+
+    safeAccounts
+      .filter((acc) => {
+        const accNameAr = pickArText(acc?.fullName, acc?.full_name_ar).toLowerCase();
+        if (!accNameAr) return false;
+        if (deletedKeys[acc.id]) return false;
+        return !deletedKeys[`name:${accNameAr}`];
+      })
       .forEach((acc) => {
-        const normKey = `name:${acc.fullName.ar.trim().toLowerCase()}`;
+        const accNameAr = pickArText(acc?.fullName, acc?.full_name_ar);
+        const normKey = `name:${accNameAr.toLowerCase()}`;
         const ex = map.get(normKey);
+        const roleLabel = roleLabels?.[acc.role]?.[language] || acc.role;
         map.set(normKey, {
           key: ex?.key || acc.id,
-          name: acc.fullName[language],
-          roleLabel: roleLabels[acc.role][language],
-          position: ex?.position || roleLabels[acc.role][language],
+          name: pickLocalized(
+            acc?.fullName,
+            language,
+            acc?.full_name_ar,
+            acc?.full_name_en,
+            accNameAr
+          ),
+          roleLabel: ex?.roleLabel || roleLabel,
+          position: ex?.position || roleLabel,
           username: acc.username,
           doctorId: ex?.doctorId,
           staffId: ex?.staffId,
@@ -647,6 +769,7 @@ export function useMedicalCenterData(params: UseMedicalCenterDataParams) {
           schedule: scheduleOverrides[normKey] || ex?.schedule,
         });
       });
+
     return Array.from(map.values());
   })();
 

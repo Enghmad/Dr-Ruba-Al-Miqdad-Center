@@ -119,7 +119,7 @@ export interface DoctorSectionProps {
   onSaveEditingFinancial: (entryId: string) => void;
   onCancelEditingFinancial: () => void;
   defaultVisitId?: string | null;
-  onFollowUpSaved?: (visitId: string, followUpDate?: string) => void;
+  onFollowUpSaved?: (visitId: string, followUpDate?: string, notes?: string) => void;
 }
 
 interface ExtraVitalsCache {
@@ -264,6 +264,7 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
     onSaveEditingFinancial,
     onCancelEditingFinancial,
     defaultVisitId,
+    onFollowUpSaved,
   } = props;
 
   const isAr = language === 'ar';
@@ -521,7 +522,7 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
     } catch {
       setExtraVitals({});
     }
-  }, [currentPatient?.id, currentPatient?.vitals]);
+  }, [currentPatient?.id]);
 
   const rawVitals = (currentPatient?.vitals || {}) as {
     bloodPressure?: string;
@@ -560,6 +561,18 @@ export const DoctorSection: React.FC<DoctorSectionProps> = (props) => {
     setFollowUpBusy(true);
     setFollowUpMessage(null);
     try {
+      const cleanDate = followUpDate.trim() || undefined;
+      const cleanNotes = postVisitNotes.trim() || undefined;
+      if (onFollowUpSaved) {
+        onFollowUpSaved(targetId, cleanDate, cleanNotes);
+      }
+      setFollowUpMessage(
+        isAr
+          ? 'تم حفظ بيانات المتابعة بنجاح.'
+          : 'Follow-up details saved.'
+      );
+      setFollowUpDate('');
+      setPostVisitNotes('');
     } catch (err) {
       setFollowUpMessage(err instanceof Error ? err.message : 'FOLLOW_UP_ERROR');
     } finally {

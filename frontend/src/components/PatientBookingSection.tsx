@@ -15,8 +15,9 @@ import type { Patient, UserRole } from '../types/medical';
 
 export interface BookingDoctorOption {
   id: string;
-  name: { ar: string; en: string };
-  title: { ar: string; en: string };
+  name: { ar?: string; en?: string };
+  title?: { ar?: string; en?: string };
+  specialtyId?: string;
   schedule?: { ar?: string; en?: string } | string;
   scheduleAr?: string;
   scheduleEn?: string;
@@ -128,6 +129,16 @@ const isDoctorUnavailableStatus = (status?: string) => {
     s.includes('إجازة') ||
     s.includes('غير متاح')
   );
+};
+
+const getDoctorLabel = (
+  doc: BookingDoctorOption | undefined,
+  lang: 'ar' | 'en'
+): string => {
+  if (!doc) return '';
+  const name = doc.name?.[lang] || doc.name?.ar || doc.name?.en || doc.id;
+  const title = doc.title?.[lang] || doc.title?.ar || doc.title?.en || '';
+  return title ? `${name} — ${title}` : name;
 };
 
 const getDoctorScheduleText = (doc: BookingDoctorOption, lang: 'ar' | 'en') => {
@@ -336,8 +347,13 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
       fullName: cleanName,
       phone: (waitlistPhone || phone).trim(),
       doctorId: selectedDoctor?.id,
-      doctorName: selectedDoctor ? selectedDoctor.name[language] : '',
-      specialtyId: '',
+      doctorName:
+        selectedDoctor?.name?.[language] ||
+        selectedDoctor?.name?.ar ||
+        selectedDoctor?.name?.en ||
+        '',
+      specialtyId:
+        selectedDoctor?.specialtyId || currentPatientRecord?.specialtyId || 'general',
       note: waitlistNote.trim() || undefined,
     });
     setWaitlistNote('');
@@ -661,7 +677,7 @@ export const PatientBookingSection: React.FC<PatientBookingSectionProps> = ({
                   >
                     {specialtyDoctors.map((doc) => (
                       <option key={doc.id} value={doc.id}>
-                        {doc.name[language]} — {doc.title[language]}
+                        {getDoctorLabel(doc, language)}
                         {isDoctorUnavailableStatus(doc.status)
                           ? isAr
                             ? ' (معطل حالياً)'

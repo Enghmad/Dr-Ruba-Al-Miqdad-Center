@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { BellRing, X, Timer } from 'lucide-react';
 import type { UserRole, Patient } from '../types/medical';
 import { useMedical } from '../context/MedicalContext';
@@ -48,9 +48,51 @@ interface OptionalContextAction {
   (...args: unknown[]): unknown;
 }
 
-type ManagedDoctor = ReturnType<typeof useMedicalCenterData>['activeDoctors'][number];
+type RawManagedDoctor = ReturnType<typeof useMedicalCenterData>['activeDoctors'][number];
+type NormalizedDoctor = Omit<RawManagedDoctor, 'name' | 'title'> & {
+  name: { ar: string; en: string };
+  title: { ar: string; en: string };
+};
 type ExpirableNotif = ReturnType<typeof useMedicalCenterData>['liveNotifications'][number];
 type PendingShamCashReq = ReturnType<typeof useMedicalCenterData>['pendingRequests'][number];
+
+const normalizeLocalizedPair = (
+  pair: { ar?: string; en?: string } | undefined | null,
+  fallback: string
+): { ar: string; en: string } => {
+  const ar = (pair?.ar || pair?.en || fallback).trim();
+  const en = (pair?.en || pair?.ar || fallback).trim();
+  return { ar, en };
+};
+
+const normalizeDoctor = (doc: RawManagedDoctor): NormalizedDoctor => {
+  const anyDoc = doc as unknown as {
+    id: string;
+    name?: { ar?: string; en?: string };
+    name_ar?: string;
+    name_en?: string;
+    title?: { ar?: string; en?: string };
+  };
+  const name = normalizeLocalizedPair(
+    anyDoc.name || { ar: anyDoc.name_ar, en: anyDoc.name_en },
+    anyDoc.id || 'طبيب'
+  );
+  const title = normalizeLocalizedPair(anyDoc.title, 'طبيب اختصاصي');
+  return {
+    ...doc,
+    name,
+    title,
+  };
+};
+
+const getLocalizedLabel = (
+  doc: { name?: { ar?: string; en?: string }; id?: string } | undefined | null,
+  lang: 'ar' | 'en',
+  fallback = ''
+): string => {
+  if (!doc) return fallback;
+  return doc.name?.[lang] || doc.name?.ar || doc.name?.en || doc.id || fallback;
+};
 
 const normalizePhone = (p?: string) => (p || '').replace(/\D+/g, '').slice(-9);
 const normalizeName = (n?: string) => (n || '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -116,6 +158,7 @@ export const MedicalCenterApp: React.FC = () => {
     updateSpecialty,
     deleteSpecialty,
     addDoctor,
+    deleteDoctor,
     addStaff,
     updatePatientStage,
     updatePatientVitals,
@@ -127,6 +170,17 @@ export const MedicalCenterApp: React.FC = () => {
 
   const isAr = language === 'ar';
   const isEmergency = clinicalContext === 'EMERGENCY';
+
+  const getRoleLabel = useCallback(
+    (r: UserRole): string => ROLE_LABELS[r]?.[language] || ROLE_LABELS[r]?.ar || r,
+    [language]
+  );
+
+  const getSessionDisplayName = useCallback(
+    (fallback = ''): string =>
+      session?.fullName?.[language] || session?.fullName?.ar || session?.username || fallback,
+    [session, language]
+  );
 
   const [emergencyNotice, setEmergencyNotice] = useState<string | null>(() => {
     try {
@@ -522,7 +576,7 @@ export const MedicalCenterApp: React.FC = () => {
     }
   };
 
-  const activeDoctorsList: ManagedDoctor[] = data.activeDoctors || [];
+  const activeDoctorsList: NormalizedDoctor[] = (data.activeDoctors || []).map(normalizeDoctor);
   const specialtyDoctors = activeDoctorsList.filter((d) => d.specialtyId === activeSpecialty.id);
   const selectedBookingDoctor =
     specialtyDoctors.find((d) => d.id === data.preferredDoctorId) || specialtyDoctors[0];
@@ -530,19 +584,12 @@ export const MedicalCenterApp: React.FC = () => {
   useEffect(() => {
     if (!selectedBookingDoctor) return;
     const slots = data.getDoctorAvailableSlots
-      ? data.getDoctorAvailableSlots(selectedBookingDoctor)
-      : parseDoctorSlots(data.getDoctorSchedule(selectedBookingDoctor), isAr);
+      ? data.getDoctorAvailableSlots(selectedBookingDoctor as never)
+      : parseDoctorSlots(data.getDoctorSchedule(selectedBookingDoctor as never), isAr);
     if (slots.length > 0 && !slots.includes(data.preferredSlot)) {
       data.setPreferredSlot(slots[0]);
     }
-  }, [
-    selectedBookingDoctor,
-    data.getDoctorAvailableSlots,
-    data.getDoctorSchedule,
-    data.preferredSlot,
-    data.setPreferredSlot,
-    isAr,
-  ]);
+  }, [selectedBookingDoctor, data, isAr]);
 
   const currencyLabel = (curr: 'SYP' | 'USD') => (curr === 'SYP' ? (isAr ? 'ل.س' : 'SYP') : '$');
   const privatePatientRecords =
@@ -561,12 +608,12 @@ export const MedicalCenterApp: React.FC = () => {
       seenKeys.add(key);
       list.push({
         key,
-        name: doc.name[language],
-        roleLabel: ROLE_LABELS.DOCTOR[language],
+        name: getLocalizedLabel(doc, language, doc.id),
+        roleLabel: getRoleLabel('DOCTOR'),
         position: doc.title?.[language] || (isAr ? 'طبيب اختصاصي' : 'Specialist'),
         specialty: specName || CENTER_INFO.name[language],
         phone: (doc as unknown as { phone?: string }).phone,
-        schedule: data.getDoctorSchedule(doc),
+        schedule: data.getDoctorSchedule(doc as never),
         doctorId: doc.id,
         isDoctor: true,
       });
@@ -596,8 +643,8 @@ export const MedicalCenterApp: React.FC = () => {
       list.push({
         key,
         name: displayName,
-        roleLabel: ROLE_LABELS[stRole]?.[language] || stRole,
-        position: ROLE_LABELS[stRole]?.[language] || stRole,
+        roleLabel: getRoleLabel(stRole),
+        position: getRoleLabel(stRole),
         specialty: specName || CENTER_INFO.name[language],
         phone: stObj.phone,
         schedule: stObj.shift,
@@ -626,7 +673,7 @@ export const MedicalCenterApp: React.FC = () => {
       list.push({
         key,
         name: accObj.fullName?.[language] || accObj.fullName?.ar || accObj.username,
-        roleLabel: ROLE_LABELS[accRoleKey]?.[language] || accObj.role,
+        roleLabel: getRoleLabel(accRoleKey),
         position: accObj.username,
         specialty: CENTER_INFO.name[language],
         schedule: accObj.schedule,
@@ -720,7 +767,7 @@ export const MedicalCenterApp: React.FC = () => {
       specialtyId: offer.specialtyId || targetEntry?.specialtyId || activeSpecialty.id,
       specialtyName: specObj?.name[language] || activeSpecialty.name[language],
       doctorId: offer.doctorId || targetEntry?.doctorId,
-      doctorName: docObj?.name[language] || '',
+      doctorName: getLocalizedLabel(docObj, language, ''),
       preferredSlot: offer.selectedSlot || targetEntry?.preferredSlot || 'اليوم',
       symptoms: `${
         targetEntry?.symptoms ||
@@ -919,6 +966,8 @@ export const MedicalCenterApp: React.FC = () => {
     );
   }
 
+  const sessionDisplayName = getSessionDisplayName(isAr ? 'مستخدم' : 'User');
+
   const selectedReportPatient = (() => {
     if (!selectedPatientReportId) return null;
     const found = patients.find((p) => p.id === selectedPatientReportId) || null;
@@ -941,15 +990,15 @@ export const MedicalCenterApp: React.FC = () => {
       targetDocId: opts?.doctorId,
       targetDocName:
         opts?.doctorName ||
-        (opts?.includeAllDoctors ? 'جميع أطباء المركز' : session.fullName[language]),
+        (opts?.includeAllDoctors ? 'جميع أطباء المركز' : sessionDisplayName),
       targetDocTitle:
         opts?.doctorTitle ||
-        (opts?.includeAllDoctors ? ROLE_LABELS.ADMIN[language] : ROLE_LABELS.DOCTOR[language]),
+        (opts?.includeAllDoctors ? getRoleLabel('ADMIN') : getRoleLabel('DOCTOR')),
       includeAllDoctors: opts?.includeAllDoctors,
-      issuerName: session.fullName.ar,
+      issuerName: session?.fullName?.ar || sessionDisplayName,
       issuerRole: activeViewRole,
       activeSpecialtyId: activeSpecialty.id,
-      activeDoctors: activeDoctorsList,
+      activeDoctors: activeDoctorsList as never,
       patients,
       allFinancialEntries: data.allFinancialEntries,
       isShamCashOrSypRecord: data.isShamCashOrSypRecord,
@@ -981,7 +1030,7 @@ export const MedicalCenterApp: React.FC = () => {
           language={language}
           isDark={isDark}
           centerName={CENTER_INFO.name[language]}
-          roleBadge={ROLE_LABELS[activeViewRole][language]}
+          roleBadge={getRoleLabel(activeViewRole)}
           supervisorText={CENTER_INFO.supervisor?.[language] || ''}
           specialties={
             activeViewRole === 'DOCTOR'
@@ -1143,16 +1192,16 @@ export const MedicalCenterApp: React.FC = () => {
               onChangePreferredSlot={data.setPreferredSlot}
               specialtyDoctors={specialtyDoctors.map((d) => ({
                 ...d,
-                schedule: data.getDoctorSchedule(d),
+                schedule: data.getDoctorSchedule(d as never),
                 slots: data.getDoctorAvailableSlots
-                  ? data.getDoctorAvailableSlots(d)
+                  ? data.getDoctorAvailableSlots(d as never)
                   : undefined,
               }))}
               selectedBookingDoctorId={selectedBookingDoctor?.id || ''}
               onChangePreferredDoctorId={data.setPreferredDoctorId}
               availableSlots={
                 selectedBookingDoctor && data.getDoctorAvailableSlots
-                  ? data.getDoctorAvailableSlots(selectedBookingDoctor)
+                  ? data.getDoctorAvailableSlots(selectedBookingDoctor as never)
                   : undefined
               }
               onJoinWaitlist={data.handleJoinWaitlist}
@@ -1160,7 +1209,7 @@ export const MedicalCenterApp: React.FC = () => {
               symptoms={data.symptoms}
               onChangeSymptoms={data.setSymptoms}
               onSubmitBookingRequest={(e) =>
-                data.handleSubmitBookingRequest(e, selectedBookingDoctor)
+                data.handleSubmitBookingRequest(e, selectedBookingDoctor as never)
               }
               currentPatientRecord={currentPatientRecord}
               currentPatientReply={
@@ -1193,15 +1242,16 @@ export const MedicalCenterApp: React.FC = () => {
               )}
               specialties={specialties}
               doctors={activeDoctorsList.map((doc) => ({
-                id: doc.id,
-                name: doc.name,
-                specialtyId: doc.specialtyId,
-                schedule: data.getDoctorSchedule(doc),
-                status: doc.status,
-                slots: data.getDoctorAvailableSlots
-                  ? data.getDoctorAvailableSlots(doc)
-                  : undefined,
-              }))}
+  id: doc.id,
+  name: doc.name,
+  specialtyId: doc.specialtyId || activeSpecialty.id,
+  schedule: data.getDoctorSchedule(doc as never),
+  status: doc.status,
+  slots: data.getDoctorAvailableSlots
+    ? data.getDoctorAvailableSlots(doc as never)
+    : undefined,
+}))}
+
               confirmedPaymentsMap={data.confirmedPaymentsMap}
               stageLabels={STAGE_LABELS}
               currencyLabel={currencyLabel}
@@ -1347,7 +1397,7 @@ export const MedicalCenterApp: React.FC = () => {
                     id: `dcf-${Date.now()}`,
                     patientId: activePatientId,
                     patientName: selectedPatient?.fullName || '',
-                    doctorName: session.fullName[language],
+                    doctorName: sessionDisplayName,
                     date: new Date().toISOString().slice(0, 10),
                     customTitle: docExtraFieldTitle,
                     customValue: docExtraFieldValue,
@@ -1366,8 +1416,7 @@ export const MedicalCenterApp: React.FC = () => {
                 addTreatmentVisit(activePatientId, {
                   specialtyId: activeSpecialty.id,
                   doctorId: activeDoctorForPortal?.id,
-                  doctorName:
-                    activeDoctorForPortal?.name[language] || session.fullName[language],
+                  doctorName: activeDoctorForPortal?.name[language] || sessionDisplayName,
                   diagnosis: diagnosis.trim(),
                   notes: visitNotes.trim(),
                   visualMarker: visualMarker.trim() || undefined,
@@ -1379,9 +1428,7 @@ export const MedicalCenterApp: React.FC = () => {
                 setVisualMarker('');
               }}
               selectedPatient={selectedPatient}
-              doctorDisplayName={
-                activeDoctorForPortal?.name[language] || session.fullName[language]
-              }
+              doctorDisplayName={activeDoctorForPortal?.name[language] || sessionDisplayName}
               doctorPortalSummary={data.getDoctorFinancialSummary(
                 activeDoctorForPortal?.id,
                 activeDoctorForPortal?.name[language]
@@ -1496,7 +1543,7 @@ export const MedicalCenterApp: React.FC = () => {
                 if (!accUsername.trim() || !accPassword.trim()) return;
                 const cleanPhone = accPhone.trim() || '0900000000';
                 const cleanSchedule = accSchedule.trim() || 'يومياً (9 ص - 5 م)';
-                addAccount({
+                void addAccount({
                   username: accUsername.trim(),
                   password: accPassword.trim(),
                   role: accRole,
@@ -1585,8 +1632,8 @@ export const MedicalCenterApp: React.FC = () => {
                 if (person.accountId && ctxActions.deleteAccount) {
                   ctxActions.deleteAccount(person.accountId);
                 }
-                if (person.doctorId && ctxActions.deleteDoctor) {
-                  ctxActions.deleteDoctor(person.doctorId);
+                if (person.doctorId) {
+                  void deleteDoctor(person.doctorId);
                 }
                 if (person.staffId && ctxActions.deleteStaff) {
                   ctxActions.deleteStaff(person.staffId);

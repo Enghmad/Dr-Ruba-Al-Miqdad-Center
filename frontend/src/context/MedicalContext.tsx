@@ -33,6 +33,25 @@ export interface AuditLogEntry {
   created_at: string;
 }
 
+function safeText(val: unknown, fallback = ''): string {
+  if (typeof val === 'string') {
+    const t = val.trim();
+    return t || fallback;
+  }
+  return fallback;
+}
+
+function normalizeLocalized(
+  obj: any,
+  arKey: string,
+  enKey: string,
+  fallback = ''
+): { ar: string; en: string } {
+  const ar = safeText(obj?.[arKey] ?? obj?.ar, fallback);
+  const en = safeText(obj?.[enKey] ?? obj?.en, ar || fallback);
+  return { ar: ar || fallback, en: en || ar || fallback };
+}
+
 function normalizeShift(rawShift: unknown): 'MORNING' | 'EVENING' | 'NIGHT' {
   const val = String(rawShift || 'MORNING').toUpperCase();
   if (val === 'EVENING' || val === 'NIGHT' || val === 'MORNING') {
@@ -46,7 +65,7 @@ function readStoredPatients(): Patient[] {
     const raw = localStorage.getItem(PATIENTS_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
   } catch {
     return [];
   }
@@ -58,7 +77,16 @@ function readStoredSession(): ActiveSession | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === 'object' && parsed.role) {
-      return parsed as ActiveSession;
+      const fullName = normalizeLocalized(
+        parsed.fullName,
+        'ar',
+        'en',
+        safeText(parsed.username, 'User')
+      );
+      return {
+        ...parsed,
+        fullName,
+      } as ActiveSession;
     }
     return null;
   } catch {
@@ -80,19 +108,19 @@ function writeStoredSession(nextSession: ActiveSession | null) {
 
 function mapServerPatient(raw: any): Patient {
   return {
-    id: String(raw.id),
-    fullName: raw.fullName ?? raw.full_name ?? '',
-    age: Number(raw.age) || 0,
-    phone: raw.phone ?? '',
-    specialtyId: raw.specialtyId ?? raw.specialty_id ?? 'dentistry',
-    assignedDoctorId: raw.assignedDoctorId ?? raw.assigned_doctor_id ?? undefined,
-    symptoms: raw.symptoms ?? '',
-    priority: raw.priority ?? 'ROUTINE',
-    journeyStage: raw.journeyStage ?? raw.journey_stage ?? 'BOOKED',
-    createdAt: raw.createdAt ?? raw.created_at ?? new Date().toISOString().slice(0, 10),
-    aiTriageSuggestion: raw.aiTriageSuggestion ?? raw.ai_triage_suggestion,
-    vitals: raw.vitals ?? undefined,
-    visits: Array.isArray(raw.visits) ? raw.visits : [],
+    id: String(raw?.id ?? ''),
+    fullName: safeText(raw?.fullName ?? raw?.full_name, 'مريض'),
+    age: Number(raw?.age) || 0,
+    phone: safeText(raw?.phone, ''),
+    specialtyId: safeText(raw?.specialtyId ?? raw?.specialty_id, 'dentistry'),
+    assignedDoctorId: raw?.assignedDoctorId ?? raw?.assigned_doctor_id ?? undefined,
+    symptoms: safeText(raw?.symptoms, ''),
+    priority: raw?.priority ?? 'ROUTINE',
+    journeyStage: raw?.journeyStage ?? raw?.journey_stage ?? 'BOOKED',
+    createdAt: safeText(raw?.createdAt ?? raw?.created_at, new Date().toISOString().slice(0, 10)),
+    aiTriageSuggestion: raw?.aiTriageSuggestion ?? raw?.ai_triage_suggestion,
+    vitals: raw?.vitals ?? undefined,
+    visits: Array.isArray(raw?.visits) ? raw.visits : [],
   };
 }
 
@@ -143,6 +171,7 @@ export interface MedicalContextType {
   ) => Promise<Specialty>;
   deleteSpecialty: (specialtyId: string) => Promise<void>;
   addDoctor: (doc: Omit<Doctor, 'id'>) => string;
+  deleteDoctor: (doctorId: string) => Promise<void>;
   addStaff: (member: Omit<StaffMember, 'id'>) => void;
   addPatientBooking: (data: {
     fullName: string;
@@ -174,7 +203,7 @@ function runSmartTriage(
   suggestedSpecialtyId: string;
   suggestion: { ar: string; en: string };
 } {
-  const s = symptomsText.toLowerCase();
+  const s = (symptomsText || '').toLowerCase();
 
   const emergencyKeywords = [
     'صدر',
@@ -298,8 +327,22 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [financials, setFinancials] = useState<FinancialRecord[]>([]);
 
   const setSession = useCallback((nextSession: ActiveSession | null) => {
-    setSessionState(nextSession);
-    writeStoredSession(nextSession);
+    if (!nextSession) {
+      setSessionState(null);
+      writeStoredSession(null);
+      return;
+    }
+    const normalized: ActiveSession = {
+      ...nextSession,
+      fullName: normalizeLocalized(
+        nextSession.fullName,
+        'ar',
+        'en',
+        safeText(nextSession.username, 'User')
+      ),
+    };
+    setSessionState(normalized);
+    writeStoredSession(normalized);
   }, []);
 
   const getActorHeaders = useCallback((): Record<string, string> => {
@@ -387,11 +430,17 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     if (Array.isArray(data.specialties)) {
       setSpecialties(
-        data.specialties.map((s: any, idx: number) => ({
-          id: String(s.id),
-          name: { ar: s.name_ar || s.id, en: s.name_en || s.id },
-          description: { ar: s.description_ar || '', en: s.description_en || '' },
-          notes: s.notes ?? '',
+        data.specialties.filter(Boolean).map((s: any, idx: number) => ({
+          id: String(s.id ?? idx),
+          name: {
+            ar: safeText(s.name_ar ?? s.name?.ar, String(s.id ?? '')),
+            en: safeText(s.name_en ?? s.name?.en, safeText(s.name_ar, String(s.id ?? ''))),
+          },
+          description: {
+            ar: safeText(s.description_ar ?? s.description?.ar, ''),
+            en: safeText(s.description_en ?? s.description?.en, ''),
+          },
+          notes: safeText(s.notes, ''),
           colorTheme:
             s.color_theme ||
             INITIAL_SPECIALTIES[idx % INITIAL_SPECIALTIES.length]?.colorTheme ||
@@ -406,38 +455,51 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     if (Array.isArray(data.doctors)) {
       setDoctors(
-        data.doctors.map((d: any) => ({
-          id: String(d.id),
-          name: { ar: d.name_ar, en: d.name_en },
-          specialtyId: String(d.specialty_id),
-          title: { ar: d.title_ar || 'طبيب اختصاصي', en: d.title_en || 'Specialist' },
-          schedule: {
-            ar: d.schedule_ar || 'يومياً (9 ص - 5 م)',
-            en: d.schedule_en || 'Daily (9 AM - 5 PM)',
-          },
-          status:
-            d.status === 'BUSY' || d.status === 'ON_LEAVE' || d.status === 'AVAILABLE'
-              ? d.status
-              : 'AVAILABLE',
-        }))
+        data.doctors.filter(Boolean).map((d: any) => {
+          const fallbackName = safeText(d.username, 'طبيب');
+          return {
+            id: String(d.id ?? ''),
+            name: {
+              ar: safeText(d.name_ar ?? d.name?.ar, fallbackName),
+              en: safeText(d.name_en ?? d.name?.en, safeText(d.name_ar, fallbackName)),
+            },
+            specialtyId: safeText(d.specialty_id ?? d.specialtyId, 'dentistry'),
+            title: {
+              ar: safeText(d.title_ar ?? d.title?.ar, 'طبيب اختصاصي'),
+              en: safeText(d.title_en ?? d.title?.en, 'Specialist'),
+            },
+            schedule: {
+              ar: safeText(d.schedule_ar ?? d.schedule?.ar, 'يومياً (9 ص - 5 م)'),
+              en: safeText(d.schedule_en ?? d.schedule?.en, 'Daily (9 AM - 5 PM)'),
+            },
+            status:
+              d.status === 'BUSY' || d.status === 'ON_LEAVE' || d.status === 'AVAILABLE'
+                ? d.status
+                : 'AVAILABLE',
+          };
+        })
       );
     }
 
     const combinedStaff: StaffMember[] = [];
     if (Array.isArray(data.receptionists)) {
-      for (const r of data.receptionists) {
+      for (const r of data.receptionists.filter(Boolean)) {
+        const fallbackName = safeText(r.username, 'موظف استقبال');
         combinedStaff.push({
-          id: String(r.id),
-          name: { ar: r.name_ar, en: r.name_en },
+          id: String(r.id ?? ''),
+          name: {
+            ar: safeText(r.name_ar ?? r.name?.ar, fallbackName),
+            en: safeText(r.name_en ?? r.name?.en, safeText(r.name_ar, fallbackName)),
+          },
           position: {
-            ar: r.desk_name_ar || 'موظف استقبال',
-            en: r.desk_name_en || 'Receptionist',
+            ar: safeText(r.desk_name_ar, 'موظف استقبال'),
+            en: safeText(r.desk_name_en, 'Receptionist'),
           },
           department: {
-            ar: r.desk_name_ar || 'الاستقبال والمواعيد',
-            en: r.desk_name_en || 'Reception & Appointments',
+            ar: safeText(r.desk_name_ar, 'الاستقبال والمواعيد'),
+            en: safeText(r.desk_name_en, 'Reception & Appointments'),
           },
-          phone: r.phone || '—',
+          phone: safeText(r.phone, '—'),
           shift: normalizeShift(r.shift),
           permissions: {
             ar: ['حجز المواعيد', 'استقبال المراجعين'],
@@ -447,19 +509,23 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
     }
     if (Array.isArray(data.nurses)) {
-      for (const n of data.nurses) {
+      for (const n of data.nurses.filter(Boolean)) {
+        const fallbackName = safeText(n.username, 'ممرض');
         combinedStaff.push({
-          id: String(n.id),
-          name: { ar: n.name_ar, en: n.name_en },
+          id: String(n.id ?? ''),
+          name: {
+            ar: safeText(n.name_ar ?? n.name?.ar, fallbackName),
+            en: safeText(n.name_en ?? n.name?.en, safeText(n.name_ar, fallbackName)),
+          },
           position: {
-            ar: n.unit_name_ar || 'ممرض / فرز طبي',
-            en: n.unit_name_en || 'Triage Nurse',
+            ar: safeText(n.unit_name_ar, 'ممرض / فرز طبي'),
+            en: safeText(n.unit_name_en, 'Triage Nurse'),
           },
           department: {
-            ar: n.unit_name_ar || 'التمريض والفرز',
-            en: n.unit_name_en || 'Nursing & Triage',
+            ar: safeText(n.unit_name_ar, 'التمريض والفرز'),
+            en: safeText(n.unit_name_en, 'Nursing & Triage'),
           },
-          phone: n.phone || '—',
+          phone: safeText(n.phone, '—'),
           shift: normalizeShift(n.shift),
           permissions: {
             ar: ['تسجيل العلامات الحيوية', 'الفرز الأولي'],
@@ -471,11 +537,11 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setStaff(combinedStaff);
 
     if (Array.isArray(data.financials)) {
-      const mappedFin: FinancialRecord[] = data.financials.map((f: any) => ({
-        id: String(f.id),
-        date: f.date,
-        patientName: f.patient_name,
-        specialtyName: f.specialty_name,
+      const mappedFin: FinancialRecord[] = data.financials.filter(Boolean).map((f: any) => ({
+        id: String(f.id ?? ''),
+        date: safeText(f.date, new Date().toISOString().slice(0, 10)),
+        patientName: safeText(f.patient_name ?? f.patientName, '—'),
+        specialtyName: safeText(f.specialty_name ?? f.specialtyName, 'عام'),
         type: f.type,
         amount: Number(f.amount) || 0,
         status: f.status === 'PENDING' ? 'PENDING' : 'PAID',
@@ -486,7 +552,7 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
 
     if (Array.isArray(data.patients)) {
-      const serverPatients = data.patients.map(mapServerPatient);
+      const serverPatients = data.patients.filter(Boolean).map(mapServerPatient);
       setPatients(serverPatients);
       persistPatientsLocal(serverPatients);
     }
@@ -556,15 +622,17 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.users && Array.isArray(data.users)) {
-          const mapped: UserAccount[] = data.users.map((u: any) => ({
-            id: String(u.id),
-            username: u.username,
+          const mapped: UserAccount[] = data.users.filter(Boolean).map((u: any) => ({
+            id: String(u.id ?? ''),
+            username: safeText(u.username, ''),
             password: '',
             role: u.role,
-            fullName: {
-              ar: u.full_name_ar,
-              en: u.full_name_en,
-            },
+            fullName: normalizeLocalized(
+              u.fullName,
+              'full_name_ar',
+              'full_name_en',
+              safeText(u.username, 'مستخدم')
+            ),
             doctorId: u.doctor_id || undefined,
             patientId: u.patient_id || undefined,
           }));
@@ -730,6 +798,12 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
 
     try {
+      const safeFullName = normalizeLocalized(
+        acc.fullName,
+        'ar',
+        'en',
+        safeText(acc.username, 'مستخدم')
+      );
       const res = await fetch(`${API_BASE_URL}/api/users`, {
         method: 'POST',
         headers: {
@@ -741,10 +815,7 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
           username: acc.username.trim().toLowerCase(),
           password: acc.password,
           role: acc.role,
-          fullName: {
-            ar: acc.fullName.ar,
-            en: acc.fullName.en,
-          },
+          fullName: safeFullName,
           specialtyId: acc.specialtyId || null,
           doctorId: acc.doctorId || null,
           staffId: acc.staffId || null,
@@ -768,11 +839,16 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
 
       const createdUser: UserAccount = {
-        id: String(createdPayload.id),
-        username: createdPayload.username,
+        id: String(createdPayload.id ?? ''),
+        username: safeText(createdPayload.username, acc.username),
         password: '',
-        role: createdPayload.role,
-        fullName: createdPayload.fullName || acc.fullName,
+        role: createdPayload.role || acc.role,
+        fullName: normalizeLocalized(
+          createdPayload.fullName,
+          'ar',
+          'en',
+          safeFullName.ar
+        ),
         doctorId: createdPayload.doctorId,
         patientId: createdPayload.patientId,
       };
@@ -806,10 +882,10 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
       method: 'POST',
       headers: getActorHeaders(),
       body: JSON.stringify({
-        name_ar: spec.name.ar,
-        name_en: spec.name.en,
-        description_ar: spec.description?.ar || '',
-        description_en: spec.description?.en || '',
+        name_ar: safeText(spec.name?.ar, ''),
+        name_en: safeText(spec.name?.en, safeText(spec.name?.ar, '')),
+        description_ar: safeText(spec.description?.ar, ''),
+        description_en: safeText(spec.description?.en, ''),
         notes: spec.notes ?? '',
         color_theme: spec.colorTheme || 'teal',
       }),
@@ -830,14 +906,14 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const created = {
       id: String(s.id),
       name: {
-        ar: s.name_ar || spec.name.ar,
-        en: s.name_en || spec.name.en,
+        ar: safeText(s.name_ar, spec.name.ar),
+        en: safeText(s.name_en, spec.name.en),
       },
       description: {
-        ar: s.description_ar || spec.description?.ar || '',
-        en: s.description_en || spec.description?.en || '',
+        ar: safeText(s.description_ar, spec.description?.ar || ''),
+        en: safeText(s.description_en, spec.description?.en || ''),
       },
-      notes: s.notes ?? spec.notes ?? '',
+      notes: safeText(s.notes, spec.notes ?? ''),
       colorTheme: s.color_theme || spec.colorTheme || 'teal',
       dynamicFields: spec.dynamicFields || { ar: [], en: [] },
     } as Specialty;
@@ -868,10 +944,10 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const existing = specialties.find((s) => s.id === id) as
       | (Specialty & { notes?: string })
       | undefined;
-    const nameAr = spec.name?.ar ?? existing?.name.ar ?? id;
-    const nameEn = spec.name?.en ?? existing?.name.en ?? nameAr;
-    const descAr = spec.description?.ar ?? existing?.description?.ar ?? '';
-    const descEn = spec.description?.en ?? existing?.description?.en ?? '';
+    const nameAr = safeText(spec.name?.ar, existing?.name?.ar ?? id);
+    const nameEn = safeText(spec.name?.en, existing?.name?.en ?? nameAr);
+    const descAr = safeText(spec.description?.ar, existing?.description?.ar ?? '');
+    const descEn = safeText(spec.description?.en, existing?.description?.en ?? '');
     const nextNotes = spec.notes !== undefined ? spec.notes : existing?.notes ?? '';
 
     const res = await fetch(`${API_BASE_URL}/api/specialties/${encodeURIComponent(id)}`, {
@@ -902,14 +978,14 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const updated = {
       id,
       name: {
-        ar: s?.name_ar ?? nameAr,
-        en: s?.name_en ?? nameEn,
+        ar: safeText(s?.name_ar, nameAr),
+        en: safeText(s?.name_en, nameEn),
       },
       description: {
-        ar: s?.description_ar ?? descAr,
-        en: s?.description_en ?? descEn,
+        ar: safeText(s?.description_ar, descAr),
+        en: safeText(s?.description_en, descEn),
       },
-      notes: s?.notes ?? nextNotes,
+      notes: safeText(s?.notes, nextNotes),
       colorTheme: s?.color_theme ?? spec.colorTheme ?? existing?.colorTheme ?? 'teal',
       dynamicFields: existing?.dynamicFields || { ar: [], en: [] },
     } as Specialty;
@@ -955,30 +1031,54 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const addDoctor = (doc: Omit<Doctor, 'id'>): string => {
-    const tempId = String(doctors.length + 1).padStart(3, '0');
+    const tempId = `tmp-doc-${Date.now()}`;
     if (session?.role !== 'ADMIN') return tempId;
-    const created: Doctor = { ...doc, id: tempId };
+
+    const safeName = normalizeLocalized(doc.name, 'ar', 'en', 'طبيب');
+    const safeTitle = normalizeLocalized(doc.title, 'ar', 'en', 'طبيب اختصاصي');
+    const safeSchedule = normalizeLocalized(doc.schedule, 'ar', 'en', 'يومياً (9 ص - 5 م)');
+
+    const created: Doctor = {
+      ...doc,
+      id: tempId,
+      name: safeName,
+      title: safeTitle,
+      schedule: safeSchedule,
+      status: doc.status || 'AVAILABLE',
+    };
     setDoctors((prev) => [...prev, created]);
 
     fetch(`${API_BASE_URL}/api/doctors`, {
       method: 'POST',
       headers: getActorHeaders(),
       body: JSON.stringify({
-        name_ar: doc.name.ar,
-        name_en: doc.name.en,
-        specialty_id: doc.specialtyId,
-        title_ar: doc.title?.ar,
-        title_en: doc.title?.en,
-        schedule_ar: doc.schedule?.ar,
-        schedule_en: doc.schedule?.en,
-        status: doc.status,
+        name_ar: safeName.ar,
+        name_en: safeName.en,
+        specialty_id: doc.specialtyId || 'dentistry',
+        title_ar: safeTitle.ar,
+        title_en: safeTitle.en,
+        schedule_ar: safeSchedule.ar,
+        schedule_en: safeSchedule.en,
+        status: doc.status || 'AVAILABLE',
       }),
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data?.doctor?.id) {
+        const d = data?.doctor;
+        if (d?.id) {
           setDoctors((prev) =>
-            prev.map((d) => (d.id === tempId ? { ...d, id: String(data.doctor.id) } : d))
+            prev.map((item) =>
+              item.id === tempId
+                ? {
+                    ...item,
+                    id: String(d.id),
+                    name: {
+                      ar: safeText(d.name_ar, safeName.ar),
+                      en: safeText(d.name_en, safeName.en),
+                    },
+                  }
+                : item
+            )
           );
         }
         refreshAuditLogs();
@@ -988,18 +1088,33 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return tempId;
   };
 
+  const deleteDoctor = async (doctorId: string): Promise<void> => {
+    if (session?.role !== 'ADMIN') return;
+    setDoctors((prev) => prev.filter((d) => d.id !== doctorId));
+    try {
+      await fetch(`${API_BASE_URL}/api/doctors/${encodeURIComponent(doctorId)}`, {
+        method: 'DELETE',
+        headers: getActorHeaders(),
+      });
+      void refreshAuditLogs();
+    } catch {
+      // تجاهل أخطاء الشبكة المؤقتة
+    }
+  };
+
   const addStaff = (member: Omit<StaffMember, 'id'>) => {
     if (session?.role !== 'ADMIN') return;
-    const tempId = String(staff.length + 1).padStart(3, '0');
-    const created: StaffMember = { ...member, id: tempId };
+    const tempId = `tmp-st-${Date.now()}`;
+    const safeName = normalizeLocalized(member.name, 'ar', 'en', 'موظف');
+    const created: StaffMember = { ...member, id: tempId, name: safeName };
     setStaff((prev) => [...prev, created]);
 
     fetch(`${API_BASE_URL}/api/staff`, {
       method: 'POST',
       headers: getActorHeaders(),
       body: JSON.stringify({
-        name_ar: member.name.ar,
-        name_en: member.name.en,
+        name_ar: safeName.ar,
+        name_en: safeName.en,
         phone: member.phone,
         shift: member.shift,
       }),
@@ -1261,6 +1376,7 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
         updateSpecialty,
         deleteSpecialty,
         addDoctor,
+        deleteDoctor,
         addStaff,
         addPatientBooking,
         registerWalkInPatient,

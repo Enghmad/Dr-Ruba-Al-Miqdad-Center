@@ -1089,18 +1089,32 @@ export const MedicalProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const deleteDoctor = async (doctorId: string): Promise<void> => {
-    if (session?.role !== 'ADMIN') return;
-    setDoctors((prev) => prev.filter((d) => d.id !== doctorId));
-    try {
-      await fetch(`${API_BASE_URL}/api/doctors/${encodeURIComponent(doctorId)}`, {
-        method: 'DELETE',
-        headers: getActorHeaders(),
-      });
-      void refreshAuditLogs();
-    } catch {
-      // تجاهل أخطاء الشبكة المؤقتة
+  if (session?.role !== 'ADMIN') return;
+
+  const previousDoctors = doctors;
+  setDoctors((prev) => prev.filter((d) => d.id !== doctorId));
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/doctors/${encodeURIComponent(doctorId)}`, {
+      method: 'DELETE',
+      headers: getActorHeaders(),
+    });
+
+    if (!res.ok && res.status !== 404) {
+      // استرجاع الحالة إذا فشل الحذف لأسباب غير 404
+      setDoctors(previousDoctors);
+      throw new Error(`DELETE_DOCTOR_FAILED_${res.status}`);
     }
-  };
+
+    void refreshAuditLogs();
+  } catch (err) {
+    // إذا كان خطأ شبكة فعلياً (وليس 404)، أعد القائمة أو أظهر تنبيهاً حسب حاجتك
+    if (err instanceof Error && err.message.startsWith('DELETE_DOCTOR_FAILED_')) {
+      throw err;
+    }
+  }
+};
+
 
   const addStaff = (member: Omit<StaffMember, 'id'>) => {
     if (session?.role !== 'ADMIN') return;

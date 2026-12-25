@@ -32,6 +32,7 @@ import {
 import { useMedical } from '../context/MedicalContext';
 import { CENTER_INFO } from '../data/initialData';
 import type { UserRole } from '../types/medical';
+import { AnnouncementsSection } from './AnnouncementsSection';
 
 interface WelcomeGateProps {
   isDark?: boolean;
@@ -231,83 +232,6 @@ function applyThemeToDom(nextDark: boolean) {
   root.setAttribute('data-theme', nextDark ? 'dark' : 'light');
 }
 
-const FloatingSocialBar: React.FC<{ isAr: boolean }> = ({ isAr }) => {
-  const items = [
-    {
-      key: 'facebook',
-      label: isAr ? 'فيسبوك' : 'Facebook',
-      href: 'https://www.facebook.com/share/1A4wuVUJRi/',
-      bg: '#3b5998',
-      icon: (
-        <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current" aria-hidden="true">
-          <path d="M13.5 22v-8.2h2.7l.4-3.2h-3.1V8.5c0-.9.3-1.6 1.6-1.6h1.7V4.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.3H8v3.2h2.8V22h2.7z" />
-        </svg>
-      ),
-    },
-    {
-      key: 'instagram',
-      label: isAr ? 'إنستغرام' : 'Instagram',
-      href: 'https://www.instagram.com/drrubaalmokdad?bqrl=MWE3MW9zdXN3M3UycQ==',
-      bg: 'linear-gradient(135deg, #f58529 0%, #dd2a7b 55%, #8134af 100%)',
-      icon: (
-        <svg
-          viewBox="0 0 24 24"
-          className="h-5 w-5 stroke-current"
-          fill="none"
-          strokeWidth="2.1"
-          aria-hidden="true"
-        >
-          <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
-          <circle cx="12" cy="12" r="3.8" />
-          <circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none" />
-        </svg>
-      ),
-    },
-    {
-      key: 'whatsapp',
-      label: isAr ? 'واتساب' : 'WhatsApp',
-      href: 'https://wa.me/963991343556',
-      bg: '#25d366',
-      icon: (
-        <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current" aria-hidden="true">
-          <path d="M12.04 2C6.58 2 2.14 6.44 2.14 11.9c0 1.75.46 3.45 1.33 4.95L2 22l5.3-1.39a9.86 9.86 0 0 0 4.74 1.2h.01c5.46 0 9.9-4.44 9.9-9.9 0-2.64-1.03-5.13-2.9-7A9.83 9.83 0 0 0 12.04 2zm5.76 14.03c-.24.68-1.4 1.3-1.93 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.18-4.94-4.38-.15-.2-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.59-.36.79-.36.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.83 2.03.9 2.18.08.15.13.32.03.52-.1.2-.15.32-.3.5-.15.18-.31.4-.45.54-.15.15-.3.31-.13.61.17.3.77 1.27 1.65 2.05 1.13 1.01 2.09 1.32 2.39 1.47.3.15.48.13.65-.08.18-.2.75-.87.95-1.17.2-.3.4-.25.67-.15.27.1 1.72.81 2.02.96.3.15.5.22.57.34.08.13.08.74-.16 1.42z" />
-        </svg>
-      ),
-    },
-    {
-      key: 'phone',
-      label: isAr ? 'اتصال مباشر' : 'Call Center',
-      href: 'tel:+963991343556',
-      bg: '#0f5c78',
-      icon: <Phone className="h-4 w-4 text-white" />,
-    },
-  ];
-
-  return (
-    <aside
-      aria-label={isAr ? 'روابط التواصل السريعة' : 'Quick Social Links'}
-      className={`fixed top-28 z-40 flex flex-col overflow-hidden rounded-lg border border-white/25 shadow-2xl ${
-        isAr ? 'right-0 rounded-r-none' : 'left-0 rounded-l-none'
-      }`}
-    >
-      {items.map((item) => (
-        <a
-          key={item.key}
-          href={item.href}
-          target={item.key === 'phone' ? undefined : '_blank'}
-          rel={item.key === 'phone' ? undefined : 'noreferrer'}
-          title={item.label}
-          aria-label={item.label}
-          style={{ background: item.bg }}
-          className="flex h-11 w-11 items-center justify-center text-white transition hover:w-12 hover:brightness-110"
-        >
-          {item.icon}
-        </a>
-      ))}
-    </aside>
-  );
-};
-
 export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme }) => {
   const {
     language,
@@ -451,10 +375,7 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
   useEffect(() => {
     if (selectedSpecialtyId && selectedSpecialtyId !== bookingSpecialtyId) {
       setBookingSpecialtyId(selectedSpecialtyId);
-    } else if (
-      !bookingSpecialtyId &&
-      effectiveSpecialties.length > 0
-    ) {
+    } else if (!bookingSpecialtyId && effectiveSpecialties.length > 0) {
       setBookingSpecialtyId(effectiveSpecialties[0].id);
     }
   }, [selectedSpecialtyId, bookingSpecialtyId, effectiveSpecialties]);
@@ -889,7 +810,13 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
       </header>
 
       {screen === 'WELCOME' ? (
-        <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-3 sm:px-6 sm:py-4">
+        <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-3 py-3 sm:px-6 sm:py-4">
+          <AnnouncementsSection
+            language={language}
+            isDark={darkModeActive}
+            variant="banner"
+          />
+
           <div
             style={{
               backgroundColor: shellBg,
@@ -1991,7 +1918,7 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
+                    placeholder={isAr ? 'أدخل كلمة المرور' : 'Enter password'}
                     style={inputStyle}
                     className="w-full rounded-lg border px-3 py-2 text-xs font-bold"
                   />
@@ -2002,17 +1929,17 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                     style={
                       darkModeActive
                         ? {
-                            backgroundColor: 'rgba(127, 29, 50, 0.45)',
-                            borderColor: '#f87171',
-                            color: '#fecaca',
+                            backgroundColor: 'rgba(127, 29, 50, 0.28)',
+                            borderColor: '#a8324c',
+                            color: '#f9dce2',
                           }
                         : {
-                            backgroundColor: '#fee2e2',
-                            borderColor: '#dc2626',
-                            color: '#7f1d1d',
+                            backgroundColor: '#f9dce2',
+                            borderColor: midBurgundy,
+                            color: '#4a0e1c',
                           }
                     }
-                    className="rounded-lg border px-3.5 py-2.5 text-xs font-black"
+                    className="rounded-lg border px-3 py-2 text-xs font-bold"
                   >
                     {errorMsg}
                   </div>
@@ -2022,66 +1949,48 @@ export const WelcomeGate: React.FC<WelcomeGateProps> = ({ isDark, onToggleTheme 
                   type="submit"
                   disabled={submitting}
                   style={primaryActionBtnStyle}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-black transition hover:brightness-105 disabled:opacity-60"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-black transition hover:brightness-105 disabled:opacity-60"
                 >
-                  <Lock className="h-4 w-4" />
+                  <Lock className="h-3.5 w-3.5" />
                   <span>
                     {submitting
                       ? isAr
-                        ? 'جاري المعالجة...'
-                        : 'Processing...'
+                        ? 'جاري التحقق...'
+                        : 'Signing in...'
                       : isAdminPortalWithoutAdmin && isRegisterAdminMode
                       ? isAr
-                        ? 'إنشاء حساب المدير والدخول'
-                        : 'Create Admin & Sign In'
+                        ? 'إنشاء حساب المدير العام'
+                        : 'Create Admin Account'
                       : isAr
-                      ? 'دخول إلى البوابة'
+                      ? 'تسجيل الدخول'
                       : 'Sign In'}
                   </span>
                 </button>
 
                 {isAdminPortalWithoutAdmin && (
-                  <div className="pt-1 text-center">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setErrorMsg(null);
-                        setIsRegisterAdminMode((prev) => !prev);
-                      }}
-                      style={{ color: accentColor }}
-                      className="text-xs font-black hover:underline"
-                    >
-                      {isRegisterAdminMode
-                        ? isAr
-                          ? 'العودة إلى تسجيل الدخول'
-                          : 'Back to Sign In'
-                        : isAr
-                        ? 'لا يوجد حساب مدير بعد؟ إعداد حساب المدير الأول'
-                        : 'No admin yet? Setup first director account'}
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsRegisterAdminMode((prev) => !prev);
+                      setErrorMsg(null);
+                    }}
+                    style={{ color: accentColor }}
+                    className="w-full text-center text-xs font-black underline"
+                  >
+                    {isRegisterAdminMode
+                      ? isAr
+                        ? 'لدي حساب مدير بالفعل — تسجيل الدخول'
+                        : 'Already have an admin account — Sign in'
+                      : isAr
+                      ? 'لا يوجد حساب مدير بعد — إنشاء حساب المدير العام'
+                      : 'No admin account yet — Register initial admin'}
+                  </button>
                 )}
               </form>
             </div>
           </main>
-
-          <footer
-            style={institutionalFooterStyle}
-            className="mt-auto w-full border-t px-4 py-3 text-center text-white"
-          >
-            <div className="text-xs font-black sm:text-sm">
-              {CENTER_INFO.name[language]}
-            </div>
-            <div className="mt-0.5 text-[11px] font-semibold text-[#f9dce2]">
-              {isAr
-                ? 'إشراف عام وإدارة طبية متكاملة'
-                : 'Integrated Clinical Management & Supervision'}
-            </div>
-          </footer>
         </div>
       )}
-
-      {(screen === 'WELCOME' || screen === 'ABOUT') && <FloatingSocialBar isAr={isAr} />}
     </div>
   );
 };

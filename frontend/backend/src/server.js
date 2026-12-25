@@ -26,6 +26,23 @@ const ALLOWED_COLLECTIONS = new Set([
   'reception_replies',
 ]);
 
+function orderByCreatedOrId(alias = '') {
+  const prefix = alias ? `${alias}.` : '';
+  return db.isPostgres
+    ? `ORDER BY ${prefix}created_at DESC NULLS LAST, ${prefix}id DESC`
+    : `ORDER BY ${prefix}created_at DESC, ${prefix}id DESC`;
+}
+
+function orderByIdDesc(alias = '') {
+  const prefix = alias ? `${alias}.` : '';
+  return `ORDER BY ${prefix}id DESC`;
+}
+
+function orderByIdAsc(alias = '') {
+  const prefix = alias ? `${alias}.` : '';
+  return `ORDER BY ${prefix}id ASC`;
+}
+
 async function ensureSpecialtiesColumns() {
   try {
     if (!(await db.hasColumn('specialties', 'notes'))) {
@@ -57,7 +74,8 @@ async function ensureUsersColumns() {
     }
     if (!(await db.hasColumn('users', 'created_at'))) {
       await db.exec('ALTER TABLE users ADD COLUMN created_at TEXT');
-      await db.exec("UPDATE users SET created_at = datetime('now') WHERE created_at IS NULL");
+      const nowExpr = db.isPostgres ? 'CURRENT_TIMESTAMP::text' : "datetime('now')";
+      await db.exec(`UPDATE users SET created_at = ${nowExpr} WHERE created_at IS NULL`);
     }
   } catch (err) {
     console.error('Error ensuring users columns:', err);
@@ -239,8 +257,12 @@ async function nextSequentialId(tableName, width = 3) {
 }
 
 async function getPatientsWithVisits() {
-  const rows = await db.prepare('SELECT * FROM patients ORDER BY rowid DESC').all();
-  const visitRows = await db.prepare('SELECT * FROM visits ORDER BY rowid ASC').all();
+  const rows = await db
+    .prepare(`SELECT * FROM patients ${orderByCreatedOrId()}`)
+    .all();
+  const visitRows = await db
+    .prepare(`SELECT * FROM visits ${orderByIdAsc()}`)
+    .all();
 
   const visitsByPatient = new Map();
   for (const v of visitRows) {
@@ -276,10 +298,18 @@ async function getPatientsWithVisits() {
 
 async function syncPatientVisitsToTable(patientId, fallbackSpecialtyId, fallbackDoctorName, visits) {
   if (!Array.isArray(visits)) return;
-  const insertVisit = db.prepare(`
-    INSERT OR REPLACE INTO visits (
+  const upsertVisit = db.prepare(`
+    INSERT INTO visits (
       id, patient_id, specialty_id, doctor_id, doctor_name, diagnosis, notes, date
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      patient_id = excluded.patient_id,
+      specialty_id = excluded.specialty_id,
+      doctor_id = excluded.doctor_id,
+      doctor_name = excluded.doctor_name,
+      diagnosis = excluded.diagnosis,
+      notes = excluded.notes,
+      date = excluded.date
   `);
 
   for (const v of visits) {
@@ -288,7 +318,7 @@ async function syncPatientVisitsToTable(patientId, fallbackSpecialtyId, fallback
     const visitId = /^\d{3,}$/.test(rawVisitId)
       ? rawVisitId
       : await nextSequentialId('visits');
-    await insertVisit.run(
+    await upsertVisit.run(
       visitId,
       patientId,
       String(v.specialtyId || fallbackSpecialtyId || 'dentistry'),
@@ -314,7 +344,7 @@ app.get('/api/health', (req, res) => {
   res.json({
     ok: true,
     service: 'medical-center-backend',
-    database: db.isPostgres ? 'neon-postgres' : 'sqlite',
+    database: db.isPostgres ? 'postgres' : 'sqlite',
     port: PORT,
   });
 });
@@ -323,7 +353,7 @@ app.get('/api/health', (req, res) => {
 app.get('/api/announcements', async (req, res) => {
   try {
     const rows = await db
-      .prepare('SELECT * FROM announcements ORDER BY created_at DESC, rowid DESC')
+      .prepare(`SELECT * FROM announcements ${orderByCreatedOrId()}`)
       .all();
     const now = Date.now();
     const active = rows
@@ -347,7 +377,7 @@ app.get('/api/admin/announcements', async (req, res) => {
   }
   try {
     const rows = await db
-      .prepare('SELECT * FROM announcements ORDER BY created_at DESC, rowid DESC')
+      .prepare(`SELECT * FROM announcements ${orderByCreatedOrId()}`)
       .all();
     return res.json(rows.map(normalizeAnnouncementRow));
   } catch (err) {
@@ -532,7 +562,7 @@ app.get('/api/audit-logs', async (req, res) => {
 
 app.get('/api/specialties', async (req, res) => {
   try {
-    const rows = await db.prepare('SELECT * FROM specialties ORDER BY id ASC').all();
+    const rows = await db.prepare(`SELECT * FROM specialties ${orderByIdAsc()}`).all();
     return res.json({ ok: true, specialties: rows });
   } catch (err) {
     console.error('Error in GET /api/specialties:', err);
@@ -757,13 +787,17 @@ app.post('/api/auth/register-admin', async (req, res) => {
 app.get('/api/bootstrap', async (req, res) => {
   try {
     const specialties = await db.prepare('SELECT * FROM specialties').all();
-    const doctors = await db.prepare('SELECT * FROM doctors ORDER BY rowid DESC').all();
+    const doctors = await db.prepare(`SELECT * FROM doctors ${orderByCreatedOrId()}`).all();
     const receptionists = await db
-      .prepare('SELECT * FROM reception_staff ORDER BY rowid DESC')
+      .prepare(`SELECT * FROM reception_staff ${orderByCreatedOrId()}`)
       .all();
-    const nurses = await db.prepare('SELECT * FROM nursing_staff ORDER BY rowid DESC').all();
+    const nurses = await db
+      .prepare(`SELECT * FROM nursing_staff ${orderByCreatedOrId()}`)
+      .all();
     const patients = await getPatientsWithVisits();
-    const financials = await db.prepare('SELECT * FROM financial_records ORDER BY rowid DESC').all();
+    const financials = await db
+      .prepare(`SELECT * FROM financial_records ${orderByIdDesc()}`)
+      .all();
     const users = await db
       .prepare(
         `SELECT id, username, role, account_category, full_name_ar, full_name_en,
@@ -790,7 +824,7 @@ app.get('/api/bootstrap', async (req, res) => {
 
 app.get('/api/doctors', async (req, res) => {
   try {
-    const rows = await db.prepare('SELECT * FROM doctors ORDER BY rowid DESC').all();
+    const rows = await db.prepare(`SELECT * FROM doctors ${orderByCreatedOrId()}`).all();
     return res.json({ ok: true, doctors: rows });
   } catch (err) {
     console.error('Error in GET /api/doctors:', err);
@@ -978,10 +1012,22 @@ app.post('/api/patients', async (req, res) => {
 
     await db
       .prepare(`
-        INSERT OR REPLACE INTO patients (
+        INSERT INTO patients (
           id, full_name, age, phone, specialty_id, assigned_doctor_id,
           registered_by_username, symptoms, priority, journey_stage, vitals_json, created_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          full_name = excluded.full_name,
+          age = excluded.age,
+          phone = excluded.phone,
+          specialty_id = excluded.specialty_id,
+          assigned_doctor_id = excluded.assigned_doctor_id,
+          registered_by_username = excluded.registered_by_username,
+          symptoms = excluded.symptoms,
+          priority = excluded.priority,
+          journey_stage = excluded.journey_stage,
+          vitals_json = excluded.vitals_json,
+          created_at = excluded.created_at
       `)
       .run(
         id,
@@ -1135,9 +1181,9 @@ app.get('/api/financials', async (req, res) => {
     const doctorId = req.query.doctorId ? String(req.query.doctorId) : null;
     const rows = doctorId
       ? await db
-          .prepare('SELECT * FROM financial_records WHERE doctor_id = ? ORDER BY rowid DESC')
+          .prepare(`SELECT * FROM financial_records WHERE doctor_id = ? ${orderByIdDesc()}`)
           .all(doctorId)
-      : await db.prepare('SELECT * FROM financial_records ORDER BY rowid DESC').all();
+      : await db.prepare(`SELECT * FROM financial_records ${orderByIdDesc()}`).all();
     return res.json({ ok: true, financials: rows });
   } catch (err) {
     console.error('Error in GET /api/financials:', err);
@@ -1287,7 +1333,7 @@ app.get('/api/users', async (req, res) => {
       .prepare(
         `SELECT id, username, role, account_category, full_name_ar, full_name_en,
                 specialty_id, doctor_id, staff_id, patient_id, created_at
-         FROM users ORDER BY rowid DESC`
+         FROM users ${orderByCreatedOrId()}`
       )
       .all();
     return res.json({ ok: true, users: rows });
@@ -1351,10 +1397,19 @@ app.post('/api/users', async (req, res) => {
       resolvedDoctorId = resolvedDoctorId || (await nextSequentialId('doctors'));
       await db
         .prepare(`
-          INSERT OR REPLACE INTO doctors (
+          INSERT INTO doctors (
             id, username, name_ar, name_en, specialty_id, title_ar, title_en,
             schedule_ar, schedule_en, phone, status
           ) VALUES (?, ?, ?, ?, ?, 'طبيب اختصاصي', 'Specialist', ?, ?, ?, 'AVAILABLE')
+          ON CONFLICT(id) DO UPDATE SET
+            username = excluded.username,
+            name_ar = excluded.name_ar,
+            name_en = excluded.name_en,
+            specialty_id = excluded.specialty_id,
+            schedule_ar = excluded.schedule_ar,
+            schedule_en = excluded.schedule_en,
+            phone = excluded.phone,
+            status = excluded.status
         `)
         .run(
           resolvedDoctorId,
@@ -1370,9 +1425,15 @@ app.post('/api/users', async (req, res) => {
       resolvedStaffId = resolvedStaffId || (await nextSequentialId('reception_staff'));
       await db
         .prepare(`
-          INSERT OR REPLACE INTO reception_staff (
+          INSERT INTO reception_staff (
             id, username, name_ar, name_en, phone, shift
           ) VALUES (?, ?, ?, ?, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET
+            username = excluded.username,
+            name_ar = excluded.name_ar,
+            name_en = excluded.name_en,
+            phone = excluded.phone,
+            shift = excluded.shift
         `)
         .run(
           resolvedStaffId,
@@ -1386,9 +1447,15 @@ app.post('/api/users', async (req, res) => {
       resolvedStaffId = resolvedStaffId || (await nextSequentialId('nursing_staff'));
       await db
         .prepare(`
-          INSERT OR REPLACE INTO nursing_staff (
+          INSERT INTO nursing_staff (
             id, username, name_ar, name_en, phone, shift
           ) VALUES (?, ?, ?, ?, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET
+            username = excluded.username,
+            name_ar = excluded.name_ar,
+            name_en = excluded.name_en,
+            phone = excluded.phone,
+            shift = excluded.shift
         `)
         .run(
           resolvedStaffId,
@@ -1584,8 +1651,11 @@ app.post('/api/:collection', async (req, res) => {
 
     await db
       .prepare(`
-        INSERT OR REPLACE INTO app_collections (collection_name, payload_json, updated_at)
+        INSERT INTO app_collections (collection_name, payload_json, updated_at)
         VALUES (?, ?, ?)
+        ON CONFLICT(collection_name) DO UPDATE SET
+          payload_json = excluded.payload_json,
+          updated_at = excluded.updated_at
       `)
       .run(collection, serialized, updatedAt);
 

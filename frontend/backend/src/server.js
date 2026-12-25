@@ -2,6 +2,40 @@ import express from 'express';
 import cors from 'cors';
 import { db, initDatabase } from './db.js';
 
+const ALLOWED_COLLECTIONS = new Set([
+  'all_system_inputs',
+  'patients_registry',
+  'patient_stage_updates',
+  'latest_vitals',
+  'clinical_visits_snapshot',
+  'doctor_custom_entries',
+  'financial_records_snapshot',
+  'financial_edits',
+  'syp_financial_ids',
+  'pending_shamcash_requests',
+  'confirmed_payments',
+  'live_notifications',
+  'schedule_overrides',
+  'profile_details',
+  'accounts_registry',
+  'doctors_registry',
+  'staff_registry',
+  'patient_journey_sessions',
+  'doctor_available_slots',
+  'booking_waitlist',
+  'reception_replies',
+]);
+
+async function ensureSpecialtiesColumns() {
+  try {
+    if (!(await db.hasColumn('specialties', 'notes'))) {
+      await db.exec("ALTER TABLE specialties ADD COLUMN notes TEXT NOT NULL DEFAULT ''");
+    }
+  } catch (err) {
+    console.error('Error ensuring specialties columns:', err);
+  }
+}
+
 async function ensureUsersColumns() {
   try {
     if (!(await db.hasColumn('users', 'account_category'))) {
@@ -113,8 +147,15 @@ async function initExtraSchema() {
       vitals_json TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS app_collections (
+      collection_name TEXT PRIMARY KEY,
+      payload_json TEXT NOT NULL DEFAULT 'null',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 
+  await ensureSpecialtiesColumns();
   await ensureUsersColumns();
   await ensurePatientsColumns();
 }
@@ -267,16 +308,17 @@ app.post('/api/specialties', async (req, res) => {
     const descEn = String(
       body.description_en ?? body.descriptionEn ?? body.description?.en ?? 'Approved medical specialty'
     ).trim();
+    const notes = String(body.notes ?? '').trim();
 
     const rawId = body.id ? String(body.id).trim() : '';
     const id = /^\d{3,}$/.test(rawId) ? rawId : await nextSequentialId('specialties');
 
     await db
       .prepare(
-        `INSERT INTO specialties (id, name_ar, name_en, description_ar, description_en)
-         VALUES (?, ?, ?, ?, ?)`
+        `INSERT INTO specialties (id, name_ar, name_en, description_ar, description_en, notes)
+         VALUES (?, ?, ?, ?, ?, ?)`
       )
-      .run(id, nameAr, nameEn, descAr, descEn);
+      .run(id, nameAr, nameEn, descAr, descEn, notes);
 
     await recordAuditLog({
       actorUsername: String(req.headers['x-actor-username'] || 'admin'),
@@ -328,14 +370,16 @@ app.put('/api/specialties/:id', async (req, res) => {
     const descEn = String(
       body.description_en ?? body.descriptionEn ?? body.description?.en ?? existing.description_en ?? ''
     ).trim();
+    const notes =
+      body.notes !== undefined ? String(body.notes).trim() : String(existing.notes ?? '');
 
     await db
       .prepare(
         `UPDATE specialties
-         SET name_ar = ?, name_en = ?, description_ar = ?, description_en = ?
+         SET name_ar = ?, name_en = ?, description_ar = ?, description_en = ?, notes = ?
          WHERE id = ?`
       )
-      .run(nameAr, nameEn, descAr, descEn, specId);
+      .run(nameAr, nameEn, descAr, descEn, notes, specId);
 
     await recordAuditLog({
       actorUsername: String(req.headers['x-actor-username'] || 'admin'),
@@ -1096,12 +1140,57 @@ app.post('/api/payments/shamcash/webhook', (req, res) => {
   });
 });
 
-app.get('/api/:collection', async (_req, res) => {
-  return res.status(404).json({ ok: false, error: 'Not found' });
+app.get('/api/:collection', async (req, res) => {
+  try {
+    const collection = String(req.params.collection || '').trim();
+    if (!ALLOWED_COLLECTIONS.has(collection)) {
+      return res.status(404).json({ ok: false, error: 'Not found' });
+    }
+
+    const row = await db
+      .prepare('SELECT payload_json, updated_at FROM app_collections WHERE collection_name = ?')
+      .get(collection);
+
+    if (!row) {
+      return res.json({ ok: true, collection, data: null });
+    }
+
+    return res.json({
+      ok: true,
+      collection,
+      updatedAt: row.updated_at,
+      data: parseJsonSafe(row.payload_json, null),
+    });
+  } catch (err) {
+    console.error(`Error in GET /api/${req.params.collection}:`, err);
+    return res.status(500).json({ ok: false, error: err?.message || 'Collection read error' });
+  }
 });
 
-app.post('/api/:collection', async (_req, res) => {
-  return res.status(404).json({ ok: false, error: 'Not found' });
+app.post('/api/:collection', async (req, res) => {
+  try {
+    const collection = String(req.params.collection || '').trim();
+    if (!ALLOWED_COLLECTIONS.has(collection)) {
+      return res.status(404).json({ ok: false, error: 'Not found' });
+    }
+
+    const body = req.body || {};
+    const payload = body.data !== undefined ? body.data : body;
+    const serialized = JSON.stringify(payload ?? null);
+    const updatedAt = String(body.updatedAt || new Date().toISOString());
+
+    await db
+      .prepare(`
+        INSERT OR REPLACE INTO app_collections (collection_name, payload_json, updated_at)
+        VALUES (?, ?, ?)
+      `)
+      .run(collection, serialized, updatedAt);
+
+    return res.json({ ok: true, collection, updatedAt });
+  } catch (err) {
+    console.error(`Error in POST /api/${req.params.collection}:`, err);
+    return res.status(500).json({ ok: false, error: err?.message || 'Collection write error' });
+  }
 });
 
 app.use((_req, res) => {

@@ -9,6 +9,7 @@ export const API_BASE_URL = normalizedBase.endsWith('/api')
   : `${normalizedBase}/api`;
 
 const STORAGE_PREFIX = 'medical_center_db_sync_v2_';
+const UNSUPPORTED_STORAGE_KEY = `${STORAGE_PREFIX}unsupported_collections_v1`;
 
 export type SystemDbCollection =
   | 'all_system_inputs'
@@ -28,6 +29,43 @@ export type SystemDbCollection =
   | 'accounts_registry'
   | 'doctors_registry'
   | 'staff_registry';
+
+const memoryUnsupportedCollections = new Set<string>();
+
+function readUnsupportedCollections(): Set<string> {
+  if (memoryUnsupportedCollections.size > 0) {
+    return memoryUnsupportedCollections;
+  }
+  try {
+    const raw = sessionStorage.getItem(UNSUPPORTED_STORAGE_KEY);
+    if (!raw) return memoryUnsupportedCollections;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      parsed.forEach((item) => {
+        if (typeof item === 'string' && item) {
+          memoryUnsupportedCollections.add(item);
+        }
+      });
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return memoryUnsupportedCollections;
+}
+
+function markCollectionUnsupported(collection: string): void {
+  const set = readUnsupportedCollections();
+  set.add(collection);
+  try {
+    sessionStorage.setItem(UNSUPPORTED_STORAGE_KEY, JSON.stringify(Array.from(set)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function isCollectionUnsupported(collection: string): boolean {
+  return readUnsupportedCollections().has(collection);
+}
 
 export function loadLocalState<T>(key: string, fallback: T): T {
   try {
@@ -57,6 +95,10 @@ export async function persistToDatabase<T>(
 ): Promise<{ ok: boolean; syncedWithServer: boolean }> {
   saveLocalState(collection, payload);
 
+  if (isCollectionUnsupported(collection)) {
+    return { ok: true, syncedWithServer: false };
+  }
+
   try {
     const res = await fetch(`${API_BASE_URL}/${collection}`, {
       method,
@@ -69,6 +111,11 @@ export async function persistToDatabase<T>(
         data: payload,
       }),
     });
+
+    if (res.status === 404 || res.status === 405) {
+      markCollectionUnsupported(collection);
+      return { ok: true, syncedWithServer: false };
+    }
 
     return { ok: true, syncedWithServer: res.ok };
   } catch {
@@ -85,8 +132,16 @@ export async function fetchFromDatabase<T>(
 ): Promise<T> {
   const localData = loadLocalState<T>(collection, fallback);
 
+  if (isCollectionUnsupported(collection)) {
+    return localData;
+  }
+
   try {
     const res = await fetch(`${API_BASE_URL}/${collection}`);
+    if (res.status === 404 || res.status === 405) {
+      markCollectionUnsupported(collection);
+      return localData;
+    }
     if (!res.ok) return localData;
     const json = await res.json();
     if (json && json.data !== undefined && json.data !== null) {

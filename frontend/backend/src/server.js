@@ -551,6 +551,84 @@ app.get('/api/doctors', async (req, res) => {
   }
 });
 
+app.post('/api/doctors', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const nameAr = String(
+      body.name_ar ?? body.nameAr ?? body.name?.ar ?? ''
+    ).trim();
+    if (!nameAr) {
+      return res.status(400).json({ ok: false, error: 'اسم الطبيب بالعربية مطلوب' });
+    }
+
+    const nameEn = String(
+      body.name_en ?? body.nameEn ?? body.name?.en ?? nameAr
+    ).trim();
+    const specialtyId = String(
+      body.specialty_id ?? body.specialtyId ?? 'dentistry'
+    ).trim();
+    const titleAr = String(
+      body.title_ar ?? body.titleAr ?? body.title?.ar ?? 'طبيب اختصاصي'
+    ).trim();
+    const titleEn = String(
+      body.title_en ?? body.titleEn ?? body.title?.en ?? 'Specialist'
+    ).trim();
+    const scheduleAr = String(
+      body.schedule_ar ?? body.scheduleAr ?? body.schedule?.ar ?? 'يومياً (9 ص - 5 م)'
+    ).trim();
+    const scheduleEn = String(
+      body.schedule_en ?? body.scheduleEn ?? body.schedule?.en ?? 'Daily (9 AM - 5 PM)'
+    ).trim();
+    const phone = String(body.phone ?? '—').trim() || '—';
+    const status = String(body.status ?? 'AVAILABLE').trim() || 'AVAILABLE';
+
+    const rawId = body.id ? String(body.id).trim() : '';
+    const id = /^\d{3,}$/.test(rawId) ? rawId : await nextSequentialId('doctors');
+
+    const rawUsername = String(body.username || '')
+      .trim()
+      .toLowerCase();
+    const username =
+      rawUsername || `doc_${id}_${Date.now().toString(36).slice(-4)}`;
+
+    await db
+      .prepare(`
+        INSERT INTO doctors (
+          id, username, name_ar, name_en, specialty_id,
+          title_ar, title_en, schedule_ar, schedule_en, phone, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `)
+      .run(
+        id,
+        username,
+        nameAr,
+        nameEn,
+        specialtyId,
+        titleAr,
+        titleEn,
+        scheduleAr,
+        scheduleEn,
+        phone,
+        status
+      );
+
+    await recordAuditLog({
+      actorUsername: String(req.headers['x-actor-username'] || 'admin'),
+      actorRole: String(req.headers['x-user-role'] || 'ADMIN'),
+      action: 'CREATE_DOCTOR',
+      entityType: 'doctor',
+      entityId: id,
+      details: `إضافة طبيب: ${nameAr} (${specialtyId})`,
+    });
+
+    const doctor = await db.prepare('SELECT * FROM doctors WHERE id = ?').get(id);
+    return res.status(201).json({ ok: true, doctor });
+  } catch (err) {
+    console.error('Error in POST /api/doctors:', err);
+    return res.status(500).json({ ok: false, error: err?.message || 'Create doctor error' });
+  }
+});
+
 app.patch('/api/doctors/:id', async (req, res) => {
   try {
     const docId = String(req.params.id || '').trim();

@@ -1,6 +1,7 @@
 import React from 'react';
 import { X, Printer, Route, Pill } from 'lucide-react';
 import type { Patient } from '../types/medical';
+import { JOURNEY_STEPS_ORDER, STAGE_LABELS } from '../constants/medicalCenterConstants';
 
 export interface PatientJourneySessionItem {
   id: string;
@@ -32,16 +33,18 @@ export interface PatientJourneyModalProps {
   onClose: () => void;
   language: 'ar' | 'en';
   isDark: boolean;
-  subCardClasses: string;
+  subCardClasses?: string;
   specialtyName?: string;
-  stageLabel: string;
-  stageLabels: Record<Patient['journeyStage'], { ar: string; en: string }>;
-  stagesOrder: Patient['journeyStage'][];
-  sessions: PatientJourneySessionItem[];
+  stageLabel?: string;
+  stageLabels?: Partial<Record<Patient['journeyStage'], { ar: string; en: string }>>;
+  stagesOrder?: Patient['journeyStage'][];
+  sessions?: PatientJourneySessionItem[];
   confirmedPayment?: ConfirmedPaymentInfo;
-  currencyLabel: (curr: 'SYP' | 'USD') => string;
+  currencyLabel?: (curr: 'SYP' | 'USD') => string;
   onPrintReport: (patient: Patient) => void;
 }
+
+const DEFAULT_STAGES_ORDER = JOURNEY_STEPS_ORDER as unknown as Patient['journeyStage'][];
 
 const primaryBtnStyle: React.CSSProperties = {
   background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 55%, #a8324c 100%)',
@@ -53,25 +56,50 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
   onClose,
   language,
   isDark,
-  subCardClasses,
+  subCardClasses = '',
   specialtyName,
   stageLabel,
   stageLabels,
   stagesOrder,
   sessions,
   confirmedPayment,
-  currencyLabel,
+  currencyLabel = (curr) => (curr === 'SYP' ? (language === 'ar' ? 'ل.س' : 'SYP') : '$'),
   onPrintReport,
 }) => {
   if (!patient) return null;
 
   const isAr = language === 'ar';
-  const currentStageIdx = stagesOrder.indexOf(patient.journeyStage);
-  const lastSession = sessions.length > 0 ? sessions[sessions.length - 1] : null;
+  const safeStagesOrder: Patient['journeyStage'][] =
+    Array.isArray(stagesOrder) && stagesOrder.length > 0
+      ? stagesOrder
+      : DEFAULT_STAGES_ORDER;
+
+  const safeSessions: PatientJourneySessionItem[] = Array.isArray(sessions) ? sessions : [];
+
+  const getStageText = (stageKey: Patient['journeyStage']): string => {
+    const custom = stageLabels?.[stageKey];
+    if (custom) return custom[language] || custom.ar || custom.en || String(stageKey);
+    const fallback = (STAGE_LABELS as Record<string, { ar: string; en: string }>)[
+      String(stageKey)
+    ];
+    if (fallback) return fallback[language] || fallback.ar || fallback.en;
+    return String(stageKey || '');
+  };
+
+  const resolvedStageLabel = stageLabel || getStageText(patient.journeyStage);
+  const currentStageIdx = safeStagesOrder.indexOf(patient.journeyStage);
+  const lastSession = safeSessions.length > 0 ? safeSessions[safeSessions.length - 1] : null;
+
+  const resolvedSubCardClasses =
+    subCardClasses ||
+    (isDark
+      ? 'rounded-xl border border-[#262626] bg-[#171717] text-white'
+      : 'rounded-xl border border-[#e3a7b5] bg-[#fdf2f4]/85 text-[#3b0814]');
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs">
       <div
+        dir={isAr ? 'rtl' : 'ltr'}
         className={`max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border p-6 shadow-2xl transition ${
           isDark
             ? 'border-[#262626] bg-[#121212]/95 text-white'
@@ -105,14 +133,15 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
                 isDark ? 'text-neutral-200' : 'text-[#4a0e1c]'
               }`}
             >
-              {specialtyName} • {patient.age} {isAr ? 'سنة' : 'yrs'} •{' '}
+              {specialtyName ? `${specialtyName} • ` : ''}
+              {patient.age} {isAr ? 'سنة' : 'yrs'} •{' '}
               {isAr ? 'المرحلة الحالية:' : 'Stage:'}{' '}
               <strong
                 className={`font-black ${
                   isDark ? 'text-[#e3a7b5]' : 'text-[#7f1d32]'
                 }`}
               >
-                {stageLabel}
+                {resolvedStageLabel}
               </strong>
             </p>
           </div>
@@ -142,7 +171,7 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
           </div>
         </div>
 
-        <div className={`mt-4 space-y-2.5 p-4 text-xs ${subCardClasses}`}>
+        <div className={`mt-4 space-y-2.5 p-4 text-xs ${resolvedSubCardClasses}`}>
           <div
             className={`font-black ${
               isDark ? 'text-[#e3a7b5]' : 'text-[#5c1222]'
@@ -165,8 +194,8 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
                 ? `الجلسة رقم (${lastSession.sessionNumber}) بتاريخ ${lastSession.date} — الحالة: ${lastSession.healthStatus}`
                 : `Session #${lastSession.sessionNumber} on ${lastSession.date} — Status: ${lastSession.healthStatus}`
               : isAr
-              ? `توقف عند مرحلة (${stageLabels[patient.journeyStage].ar}) دون جلسات معاينة بعد`
-              : `At stage (${stageLabels[patient.journeyStage].en})`}
+              ? `توقف عند مرحلة (${getStageText(patient.journeyStage)}) دون جلسات معاينة بعد`
+              : `At stage (${getStageText(patient.journeyStage)})`}
           </div>
           {confirmedPayment && (
             <div>
@@ -177,11 +206,11 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
           )}
 
           <div className="flex flex-wrap gap-1.5 pt-2">
-            {stagesOrder.map((st, idx) => {
+            {safeStagesOrder.map((st, idx) => {
               const reached = currentStageIdx >= idx;
               return (
                 <span
-                  key={st}
+                  key={String(st)}
                   style={reached ? primaryBtnStyle : undefined}
                   className={`rounded-full px-2.5 py-0.5 text-[10px] font-black transition ${
                     reached
@@ -191,7 +220,7 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
                       : 'border border-[#e3a7b5] bg-[#fdf2f4] text-[#7f1d32]/65'
                   }`}
                 >
-                  {stageLabels[st][language]}
+                  {getStageText(st)}
                 </span>
               );
             })}
@@ -199,7 +228,7 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
         </div>
 
         {patient.vitals && (
-          <div className={`mt-4 p-4 text-xs ${subCardClasses}`}>
+          <div className={`mt-4 p-4 text-xs ${resolvedSubCardClasses}`}>
             <div
               className={`mb-2 font-black ${
                 isDark ? 'text-[#e3a7b5]' : 'text-[#5c1222]'
@@ -254,13 +283,13 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
             }`}
           >
             {isAr
-              ? `سجل الجلسات والتشخيص والحالة الصحية والأدوية (${sessions.length})`
-              : `Sessions, Diagnosis, Health Status & Medications (${sessions.length})`}
+              ? `سجل الجلسات والتشخيص والحالة الصحية والأدوية (${safeSessions.length})`
+              : `Sessions, Diagnosis, Health Status & Medications (${safeSessions.length})`}
           </div>
 
-          {sessions.length > 0 ? (
-            sessions.map((sess) => (
-              <div key={sess.id} className={`space-y-2 p-4 text-xs ${subCardClasses}`}>
+          {safeSessions.length > 0 ? (
+            safeSessions.map((sess) => (
+              <div key={sess.id} className={`space-y-2 p-4 text-xs ${resolvedSubCardClasses}`}>
                 <div
                   className={`flex flex-wrap items-center justify-between gap-2 border-b pb-2 ${
                     isDark ? 'border-[#262626]' : 'border-[#e3a7b5]'
@@ -322,7 +351,7 @@ export const PatientJourneyModal: React.FC<PatientJourneyModalProps> = ({
             <div
               className={`p-4 text-xs font-semibold ${
                 isDark ? 'text-neutral-200' : 'text-[#4a0e1c]'
-              } ${subCardClasses}`}
+              } ${resolvedSubCardClasses}`}
             >
               {isAr
                 ? 'لم يتم تسجيل جلسات معاينة بعد؛ تظهر هنا التشخيصات والحالات الصحية والأدوية فور إضافتها من قبل الطبيب.'

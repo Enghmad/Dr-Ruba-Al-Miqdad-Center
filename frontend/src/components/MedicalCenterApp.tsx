@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { BellRing, X, Timer } from 'lucide-react';
 import type { UserRole, Patient } from '../types/medical';
 import { useMedical } from '../context/MedicalContext';
@@ -7,7 +7,9 @@ import { useBackNavigation } from '../hooks/useBackNavigation.ts';
 import { CENTER_INFO } from '../data/initialData';
 import { WelcomeGate } from './WelcomeGate';
 import { AppHeader } from './AppHeader';
+import AdminOnlyStickyBar, { type AdminNavSection } from './AdminOnlyStickyBar';
 import { AnnouncementsSection } from './AnnouncementsSection';
+import { AnnouncementsManager } from './AnnouncementsManager';
 import { PatientBookingSection } from './PatientBookingSection';
 import { ReceptionSection } from './ReceptionSection';
 import type { WaitlistDepositOffer, WaitlistEntryItem } from './ReceptionSection';
@@ -44,6 +46,27 @@ const WAITLIST_OFFERS_KEY = 'mc_waitlist_deposit_offers_v1';
 const FinanceSectionAny = FinanceSection as React.ComponentType<any>;
 const PatientJourneyModalAny = PatientJourneyModal as React.ComponentType<any>;
 const ProfileDetailsModalAny = ProfileDetailsModal as React.ComponentType<any>;
+
+type AdminOverviewTab =
+  | 'ALL'
+  | 'PATIENT'
+  | 'NURSE'
+  | 'RECEPTIONIST'
+  | 'DOCTOR'
+  | 'MANAGEMENT'
+  | 'FINANCE'
+  | 'ANNOUNCEMENTS';
+
+const ADMIN_STICKY_SECTIONS: AdminNavSection[] = [
+  { id: 'admin-all', label: 'الكل', icon: '🗂️' },
+  { id: 'admin-patients', label: 'المرضى', icon: '🧾' },
+  { id: 'admin-staff', label: 'الاستقبال', icon: '👥' },
+  { id: 'admin-nursing', label: 'التمريض', icon: '🩺' },
+  { id: 'admin-doctor', label: 'بوابة الطبيب', icon: '📋' },
+  { id: 'admin-management', label: 'إدارة الكادر والحسابات', icon: '🔐' },
+  { id: 'admin-financials', label: 'المالية', icon: '💰' },
+  { id: 'admin-announcements', label: 'الإعلانات', icon: '📢' },
+];
 
 interface OptionalContextAction {
   (...args: unknown[]): unknown;
@@ -404,24 +427,85 @@ export const MedicalCenterApp: React.FC = () => {
     onConfirmExit: handleLogoutEverywhere,
   });
 
-  const [adminOverviewTab] = useState<
-    'ALL' | 'PATIENT' | 'NURSE' | 'RECEPTIONIST' | 'DOCTOR' | 'MANAGEMENT' | 'FINANCE'
-  >('ALL');
+  const [adminOverviewTab, setAdminOverviewTab] = useState<AdminOverviewTab>('ALL');
+  const [activeStickySectionId, setActiveStickySectionId] = useState<string>('admin-all');
+
+  const topChromeRef = useRef<HTMLDivElement | null>(null);
+  const [topChromeHeight, setTopChromeHeight] = useState<number>(112);
+
+  useEffect(() => {
+    const el = topChromeRef.current;
+    if (!el) return;
+
+    const updateHeight = () => {
+      const h = Math.round(el.getBoundingClientRect().height);
+      if (h > 0) setTopChromeHeight(h);
+    };
+
+    updateHeight();
+    window.addEventListener('resize', updateHeight);
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(updateHeight);
+      observer.observe(el);
+    }
+
+    return () => {
+      window.removeEventListener('resize', updateHeight);
+      observer?.disconnect();
+    };
+  }, [session, activeViewRole, language, isDark]);
+
+  const handleAdminSectionSelect = useCallback(
+    (sectionId: string) => {
+      setActiveStickySectionId(sectionId);
+
+      const tabBySection: Record<string, AdminOverviewTab> = {
+        'admin-all': 'ALL',
+        'admin-patients': 'PATIENT',
+        'admin-staff': 'RECEPTIONIST',
+        'admin-nursing': 'NURSE',
+        'admin-doctor': 'DOCTOR',
+        'admin-management': 'MANAGEMENT',
+        'admin-financials': 'FINANCE',
+        'admin-announcements': 'ANNOUNCEMENTS',
+      };
+      const nextTab = tabBySection[sectionId] ?? 'ALL';
+      setAdminOverviewTab(nextTab);
+
+      if (sectionId === 'admin-all') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
+      window.setTimeout(() => {
+        const scrollTargetId =
+          sectionId === 'admin-announcements'
+            ? document.getElementById('admin-announcements-manager')
+              ? 'admin-announcements-manager'
+              : 'admin-announcements'
+            : sectionId;
+        const target = document.getElementById(scrollTargetId);
+        if (!target) return;
+        const y = target.getBoundingClientRect().top + window.scrollY - (topChromeHeight + 16);
+        window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+      }, 60);
+    },
+    [topChromeHeight]
+  );
 
   const [copiedAccount, setCopiedAccount] = useState(false);
   const [qrImgFailed, setQrImgFailed] = useState(false);
-
   useEffect(() => {
     setQrImgFailed(false);
   }, [SHAMCASH_QR_IMAGE]);
-
   const [nursePatientId, setNursePatientId] = useState(patients[0]?.id || 'p1');
   const [bloodPressure, setBloodPressure] = useState('');
   const [heartRate, setHeartRate] = useState('');
   const [temperature, setTemperature] = useState('');
   const [oxygenSaturation, setOxygenSaturation] = useState('');
   const [nursingNotes, setNursingNotes] = useState('');
-
   const doctorPatients =
     activeViewRole === 'DOCTOR'
       ? patients.filter(
@@ -430,7 +514,6 @@ export const MedicalCenterApp: React.FC = () => {
             p.specialtyId === (doctorSpecialtyId || selectedSpecialtyId)
         )
       : patients;
-
   const [activePatientId, setActivePatientId] = useState(
     doctorPatients[0]?.id || patients[0]?.id || 'p1'
   );
@@ -441,7 +524,6 @@ export const MedicalCenterApp: React.FC = () => {
   const [visualMarker, setVisualMarker] = useState('');
   const [docExtraFieldTitle, setDocExtraFieldTitle] = useState('');
   const [docExtraFieldValue, setDocExtraFieldValue] = useState('');
-
   const [docFinStatement, setDocFinStatement] = useState('');
   const [docFinAmount, setDocFinAmount] = useState('');
   const [docFinDate, setDocFinDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -453,7 +535,6 @@ export const MedicalCenterApp: React.FC = () => {
   const [editFinStatement, setEditFinStatement] = useState('');
   const [editFinAmount, setEditFinAmount] = useState('');
   const [editFinDate, setEditFinDate] = useState('');
-
   const [reportMonth, setReportMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [adminReportDoctorId, setAdminReportDoctorId] = useState('ALL');
   const [accUsername, setAccUsername] = useState('');
@@ -466,7 +547,6 @@ export const MedicalCenterApp: React.FC = () => {
   const [accSpecialtyId, setAccSpecialtyId] = useState(specialties[0]?.id || 'dentistry');
   const [editingScheduleKey, setEditingScheduleKey] = useState<string | null>(null);
   const [draftScheduleValue, setDraftScheduleValue] = useState('');
-
   const [finDoctorId, setFinDoctorId] = useState(doctors[0]?.id || '');
   const [finPatient, setFinPatient] = useState('');
   const [finAmount, setFinAmount] = useState('');
@@ -549,7 +629,6 @@ export const MedicalCenterApp: React.FC = () => {
     if (typeof ctxActions.refreshSpecialties === 'function') {
       await ctxActions.refreshSpecialties();
     }
-
     if (created?.id) {
       setSelectedSpecialtyId(String(created.id));
       return { id: String(created.id) };
@@ -1028,36 +1107,55 @@ export const MedicalCenterApp: React.FC = () => {
       }`}
     >
       <div className="min-w-0">
-        <AppHeader
-          language={language}
-          isDark={isDark}
-          centerName={CENTER_INFO.name[language]}
-          roleBadge={getRoleLabel(activeViewRole)}
-          supervisorText={CENTER_INFO.supervisor?.[language] || ''}
-          specialties={
-            activeViewRole === 'DOCTOR'
-              ? specialties.filter((s) => s.id === activeSpecialty.id)
-              : specialties
-          }
-          activeSpecialtyId={activeSpecialty.id}
-          onSelectSpecialty={(id) => {
-            if (activeViewRole !== 'DOCTOR') {
-              setSelectedSpecialtyId(id);
+        <div ref={topChromeRef} className="fixed inset-x-0 top-0 z-40">
+          <AppHeader
+            language={language}
+            isDark={isDark}
+            centerName={CENTER_INFO.name[language]}
+            roleBadge={getRoleLabel(activeViewRole)}
+            supervisorText={CENTER_INFO.supervisor?.[language] || ''}
+            specialties={
+              activeViewRole === 'DOCTOR'
+                ? specialties.filter((s) => s.id === activeSpecialty.id)
+                : specialties
             }
-          }}
-          onToggleEmergency={() => {
-            const next = clinicalContext !== 'EMERGENCY';
-            setClinicalContext(next ? 'EMERGENCY' : 'ROUTINE');
-            setEmergencyNotice(
-              next ? (isAr ? 'تم تفعيل وضع الطوارئ.' : 'Emergency mode activated.') : null
-            );
-          }}
-          onToggleTheme={toggleTheme}
-          onToggleLanguage={toggleLanguage}
-          onLogout={handleLogoutEverywhere}
-        />
+            activeSpecialtyId={activeSpecialty.id}
+            onSelectSpecialty={(id) => {
+              if (activeViewRole !== 'DOCTOR') {
+                setSelectedSpecialtyId(id);
+              }
+            }}
+            onToggleEmergency={() => {
+              const next = clinicalContext !== 'EMERGENCY';
+              setClinicalContext(next ? 'EMERGENCY' : 'ROUTINE');
+              setEmergencyNotice(
+                next ? (isAr ? 'تم تفعيل وضع الطوارئ.' : 'Emergency mode activated.') : null
+              );
+            }}
+            onToggleTheme={toggleTheme}
+            onToggleLanguage={toggleLanguage}
+            onLogout={handleLogoutEverywhere}
+          />
 
-        <main className="mx-auto w-full max-w-7xl min-w-0 space-y-3 px-2.5 py-3 sm:space-y-4 sm:px-6 sm:py-4">
+          {activeViewRole === 'ADMIN' && (
+            <AdminOnlyStickyBar
+              isAdmin={activeViewRole === 'ADMIN'}
+              sections={ADMIN_STICKY_SECTIONS}
+              activeId={activeStickySectionId}
+              onSelect={handleAdminSectionSelect}
+              mode="tabs"
+              pinMode="sticky"
+              headerHeight={0}
+              enableScrollSpy={false}
+              darkMode={isDark}
+            />
+          )}
+        </div>
+
+        <main
+          style={{ paddingTop: `${topChromeHeight + 12}px` }}
+          className="mx-auto w-full max-w-7xl min-w-0 space-y-3 px-2.5 pb-4 sm:space-y-4 sm:px-6"
+        >
           {emergencyNotice && (
             <div
               style={burgundyBannerStyle}
@@ -1152,176 +1250,184 @@ export const MedicalCenterApp: React.FC = () => {
             </section>
           )}
 
-          <AnnouncementsSection
-            language={language}
-            isDark={isDark}
-            cardClasses={cardClasses}
-            subCardClasses={subCardClasses}
-            refreshTrigger={announcementsRefreshKey}
-          />
+          {activeViewRole !== 'ADMIN' && (
+            <div id="admin-announcements" className="scroll-mt-32">
+              <AnnouncementsSection
+                language={language}
+                isDark={isDark}
+                cardClasses={cardClasses}
+                subCardClasses={subCardClasses}
+                refreshTrigger={announcementsRefreshKey}
+              />
+            </div>
+          )}
 
           {(activeViewRole === 'PATIENT' ||
             (activeViewRole === 'ADMIN' && ['ALL', 'PATIENT'].includes(adminOverviewTab))) && (
-            <PatientBookingSection
-              language={language}
-              isDark={isDark}
-              activeViewRole={activeViewRole}
-              cardClasses={cardClasses}
-              subCardClasses={subCardClasses}
-              inputClasses={inputClasses}
-              depositAmountSyp={DEPOSIT_AMOUNT_SYP}
-              shamCashAccountId={SHAMCASH_ACCOUNT_ID}
-              shamCashQrImage={SHAMCASH_QR_IMAGE}
-              qrImgFailed={qrImgFailed}
-              onQrImgError={() => setQrImgFailed(true)}
-              copiedAccount={copiedAccount}
-              onCopyAccountId={async () => {
-                try {
-                  await navigator.clipboard.writeText(SHAMCASH_ACCOUNT_ID);
-                } catch {
-                  // ignore
+            <div id="admin-patients" className="scroll-mt-32">
+              <PatientBookingSection
+                language={language}
+                isDark={isDark}
+                activeViewRole={activeViewRole}
+                cardClasses={cardClasses}
+                subCardClasses={subCardClasses}
+                inputClasses={inputClasses}
+                depositAmountSyp={DEPOSIT_AMOUNT_SYP}
+                shamCashAccountId={SHAMCASH_ACCOUNT_ID}
+                shamCashQrImage={SHAMCASH_QR_IMAGE}
+                qrImgFailed={qrImgFailed}
+                onQrImgError={() => setQrImgFailed(true)}
+                copiedAccount={copiedAccount}
+                onCopyAccountId={async () => {
+                  try {
+                    await navigator.clipboard.writeText(SHAMCASH_ACCOUNT_ID);
+                  } catch {
+                    // ignore
+                  }
+                  setCopiedAccount(true);
+                  setTimeout(() => setCopiedAccount(false), 2500);
+                }}
+                currencyLabel={currencyLabel}
+                lastBookingNote={
+                  currentPatientWaitlistOffer?.message
+                    ? `${currentPatientWaitlistOffer.message} (${currentPatientWaitlistOffer.selectedSlot})`
+                    : data.lastBookingNote
                 }
-                setCopiedAccount(true);
-                setTimeout(() => setCopiedAccount(false), 2500);
-              }}
-              currencyLabel={currencyLabel}
-              lastBookingNote={
-                currentPatientWaitlistOffer?.message
-                  ? `${currentPatientWaitlistOffer.message} (${currentPatientWaitlistOffer.selectedSlot})`
-                  : data.lastBookingNote
-              }
-              waitlistDepositOffer={currentPatientWaitlistOffer}
-              onSubmitWaitlistPaymentRef={handleSubmitWaitlistPaymentRef}
-              fullName={data.fullName}
-              onChangeFullName={data.setFullName}
-              age={data.age}
-              onChangeAge={data.setAge}
-              phone={data.phone}
-              onChangePhone={data.setPhone}
-              preferredSlot={data.preferredSlot}
-              onChangePreferredSlot={data.setPreferredSlot}
-              specialtyDoctors={specialtyDoctors.map((d) => ({
-                ...d,
-                schedule: data.getDoctorSchedule(d as never),
-                slots: data.getDoctorAvailableSlots
-                  ? data.getDoctorAvailableSlots(d as never)
-                  : undefined,
-              }))}
-              selectedBookingDoctorId={selectedBookingDoctor?.id || ''}
-              onChangePreferredDoctorId={data.setPreferredDoctorId}
-              availableSlots={
-                selectedBookingDoctor && data.getDoctorAvailableSlots
-                  ? data.getDoctorAvailableSlots(selectedBookingDoctor as never)
-                  : undefined
-              }
-              onJoinWaitlist={data.handleJoinWaitlist}
-              waitlistCount={data.waitlistEntries.length}
-              symptoms={data.symptoms}
-              onChangeSymptoms={data.setSymptoms}
-              onSubmitBookingRequest={(e) =>
-                data.handleSubmitBookingRequest(e, selectedBookingDoctor as never)
-              }
-              currentPatientRecord={currentPatientRecord}
-              currentPatientReply={
-                currentPatientRecord
-                  ? data.receptionRepliesMap[currentPatientRecord.id] || null
-                  : null
-              }
-              currentPatientSlot={
-                currentPatientRecord
-                  ? data.confirmedPaymentsMap[currentPatientRecord.id]?.preferredSlot || null
-                  : null
-              }
-              stageLabels={STAGE_LABELS}
-              onOpenPatientReport={setSelectedPatientReportId}
-            />
+                waitlistDepositOffer={currentPatientWaitlistOffer}
+                onSubmitWaitlistPaymentRef={handleSubmitWaitlistPaymentRef}
+                fullName={data.fullName}
+                onChangeFullName={data.setFullName}
+                age={data.age}
+                onChangeAge={data.setAge}
+                phone={data.phone}
+                onChangePhone={data.setPhone}
+                preferredSlot={data.preferredSlot}
+                onChangePreferredSlot={data.setPreferredSlot}
+                specialtyDoctors={specialtyDoctors.map((d) => ({
+                  ...d,
+                  schedule: data.getDoctorSchedule(d as never),
+                  slots: data.getDoctorAvailableSlots
+                    ? data.getDoctorAvailableSlots(d as never)
+                    : undefined,
+                }))}
+                selectedBookingDoctorId={selectedBookingDoctor?.id || ''}
+                onChangePreferredDoctorId={data.setPreferredDoctorId}
+                availableSlots={
+                  selectedBookingDoctor && data.getDoctorAvailableSlots
+                    ? data.getDoctorAvailableSlots(selectedBookingDoctor as never)
+                    : undefined
+                }
+                onJoinWaitlist={data.handleJoinWaitlist}
+                waitlistCount={data.waitlistEntries.length}
+                symptoms={data.symptoms}
+                onChangeSymptoms={data.setSymptoms}
+                onSubmitBookingRequest={(e) =>
+                  data.handleSubmitBookingRequest(e, selectedBookingDoctor as never)
+                }
+                currentPatientRecord={currentPatientRecord}
+                currentPatientReply={
+                  currentPatientRecord
+                    ? data.receptionRepliesMap[currentPatientRecord.id] || null
+                    : null
+                }
+                currentPatientSlot={
+                  currentPatientRecord
+                    ? data.confirmedPaymentsMap[currentPatientRecord.id]?.preferredSlot || null
+                    : null
+                }
+                stageLabels={STAGE_LABELS}
+                onOpenPatientReport={setSelectedPatientReportId}
+              />
+            </div>
           )}
 
           {(activeViewRole === 'RECEPTIONIST' ||
             (activeViewRole === 'ADMIN' && ['ALL', 'RECEPTIONIST'].includes(adminOverviewTab))) && (
-            <ReceptionSection
-              language={language}
-              isDark={isDark}
-              cardClasses={cardClasses}
-              subCardClasses={subCardClasses}
-              compactInputClasses={compactInputClasses}
-              patients={patients.map((pt) =>
-                data.receptionRepliesMap[pt.id]
-                  ? ({ ...pt, receptionReply: data.receptionRepliesMap[pt.id] } as Patient)
-                  : pt
-              )}
-              specialties={specialties}
-              doctors={activeDoctorsList.map((doc) => ({
-                id: doc.id,
-                name: doc.name,
-                specialtyId: doc.specialtyId || activeSpecialty.id,
-                schedule: data.getDoctorSchedule(doc as never),
-                status: doc.status,
-                slots: data.getDoctorAvailableSlots
-                  ? data.getDoctorAvailableSlots(doc as never)
-                  : undefined,
-              }))}
-              confirmedPaymentsMap={data.confirmedPaymentsMap}
-              stageLabels={STAGE_LABELS}
-              currencyLabel={currencyLabel}
-              onSelectPatientReport={setSelectedPatientReportId}
-              onUpdatePatientStage={(id, stage) => {
-                updatePatientStage(id, stage);
-                void data.syncCollection('patient_stage_updates', {
-                  patientId: id,
-                  journeyStage: stage,
-                });
-              }}
-              onRegisterWalkInPatient={(input) => {
-                const existing = patients.find((p) => isSamePerson(p, input));
-                if (existing) {
-                  updatePatientStage(existing.id, input.journeyStage || 'BOOKED');
-                  if (input.receptionReply) {
-                    data.handleReceptionReplyToPatient(existing.id, input.receptionReply);
+            <div id="admin-staff" className="scroll-mt-32">
+              <ReceptionSection
+                language={language}
+                isDark={isDark}
+                cardClasses={cardClasses}
+                subCardClasses={subCardClasses}
+                compactInputClasses={compactInputClasses}
+                patients={patients.map((pt) =>
+                  data.receptionRepliesMap[pt.id]
+                    ? ({ ...pt, receptionReply: data.receptionRepliesMap[pt.id] } as Patient)
+                    : pt
+                )}
+                specialties={specialties}
+                doctors={activeDoctorsList.map((doc) => ({
+                  id: doc.id,
+                  name: doc.name,
+                  specialtyId: doc.specialtyId || activeSpecialty.id,
+                  schedule: data.getDoctorSchedule(doc as never),
+                  status: doc.status,
+                  slots: data.getDoctorAvailableSlots
+                    ? data.getDoctorAvailableSlots(doc as never)
+                    : undefined,
+                }))}
+                confirmedPaymentsMap={data.confirmedPaymentsMap}
+                stageLabels={STAGE_LABELS}
+                currencyLabel={currencyLabel}
+                onSelectPatientReport={setSelectedPatientReportId}
+                onUpdatePatientStage={(id, stage) => {
+                  updatePatientStage(id, stage);
+                  void data.syncCollection('patient_stage_updates', {
+                    patientId: id,
+                    journeyStage: stage,
+                  });
+                }}
+                onRegisterWalkInPatient={(input) => {
+                  const existing = patients.find((p) => isSamePerson(p, input));
+                  if (existing) {
+                    updatePatientStage(existing.id, input.journeyStage || 'BOOKED');
+                    if (input.receptionReply) {
+                      data.handleReceptionReplyToPatient(existing.id, input.receptionReply);
+                    }
+                    return existing;
                   }
-                  return existing;
-                }
-                const created = registerWalkInPatient(input);
-                if (input.receptionReply) {
-                  data.handleReceptionReplyToPatient(created.id, input.receptionReply);
-                }
-                return created;
-              }}
-              onReplyToPatient={data.handleReceptionReplyToPatient}
-              onDeletePatient={(id) => {
-                const targetPt = patients.find((p) => p.id === id);
-                const slotToRelease =
-                  (id && data.confirmedPaymentsMap[id]?.preferredSlot) ||
-                  (targetPt as unknown as { appointmentSlot?: string; appointment_slot?: string })
-                    ?.appointmentSlot ||
-                  (targetPt as unknown as { appointmentSlot?: string; appointment_slot?: string })
-                    ?.appointment_slot;
-                const docIdToRelease =
-                  targetPt?.assignedDoctorId ||
-                  (targetPt as unknown as { doctorId?: string })?.doctorId ||
-                  activeDoctorForPortal?.id;
-                if (docIdToRelease && slotToRelease && data.releaseDoctorSlot) {
-                  data.releaseDoctorSlot(docIdToRelease, slotToRelease);
-                }
-                deletePatientRecord(id);
-              }}
-              doctorAvailableSlotsMap={data.doctorSlotsMap}
-              onUpdateDoctorAvailableSlots={data.updateDoctorAvailableSlots}
-              onConsumeBookedSlot={(docId, slot) => data.consumeDoctorSlot(docId, slot)}
-              waitlistEntries={data.waitlistEntries}
-              onRemoveWaitlistEntry={data.handleRemoveWaitlistEntry}
-              waitlistOffersMap={waitlistOffersMap}
-              onSendWaitlistDepositOffer={handleSendWaitlistDepositOffer}
-              onConfirmWaitlistDepositAndBook={handleConfirmWaitlistDepositAndBook}
-              pendingBookingRequests={data.pendingRequests}
-              canConfirmDeposit={canConfirmShamCashDeposit}
-              onApproveBookingRequest={handleApproveBookingRequestWithOfferSync}
-              onRejectBookingRequest={(id) => {
-                const next = data.pendingRequests.filter((i) => i.requestId !== id);
-                data.setPendingRequests(next);
-                void data.syncCollection('pending_shamcash_requests', next);
-              }}
-            />
+                  const created = registerWalkInPatient(input);
+                  if (input.receptionReply) {
+                    data.handleReceptionReplyToPatient(created.id, input.receptionReply);
+                  }
+                  return created;
+                }}
+                onReplyToPatient={data.handleReceptionReplyToPatient}
+                onDeletePatient={(id) => {
+                  const targetPt = patients.find((p) => p.id === id);
+                  const slotToRelease =
+                    (id && data.confirmedPaymentsMap[id]?.preferredSlot) ||
+                    (targetPt as unknown as { appointmentSlot?: string; appointment_slot?: string })
+                      ?.appointmentSlot ||
+                    (targetPt as unknown as { appointmentSlot?: string; appointment_slot?: string })
+                      ?.appointment_slot;
+                  const docIdToRelease =
+                    targetPt?.assignedDoctorId ||
+                    (targetPt as unknown as { doctorId?: string })?.doctorId ||
+                    activeDoctorForPortal?.id;
+                  if (docIdToRelease && slotToRelease && data.releaseDoctorSlot) {
+                    data.releaseDoctorSlot(docIdToRelease, slotToRelease);
+                  }
+                  deletePatientRecord(id);
+                }}
+                doctorAvailableSlotsMap={data.doctorSlotsMap}
+                onUpdateDoctorAvailableSlots={data.updateDoctorAvailableSlots}
+                onConsumeBookedSlot={(docId, slot) => data.consumeDoctorSlot(docId, slot)}
+                waitlistEntries={data.waitlistEntries}
+                onRemoveWaitlistEntry={data.handleRemoveWaitlistEntry}
+                waitlistOffersMap={waitlistOffersMap}
+                onSendWaitlistDepositOffer={handleSendWaitlistDepositOffer}
+                onConfirmWaitlistDepositAndBook={handleConfirmWaitlistDepositAndBook}
+                pendingBookingRequests={data.pendingRequests}
+                canConfirmDeposit={canConfirmShamCashDeposit}
+                onApproveBookingRequest={handleApproveBookingRequestWithOfferSync}
+                onRejectBookingRequest={(id) => {
+                  const next = data.pendingRequests.filter((i) => i.requestId !== id);
+                  data.setPendingRequests(next);
+                  void data.syncCollection('pending_shamcash_requests', next);
+                }}
+              />
+            </div>
           )}
 
           {(activeViewRole === 'NURSE' ||
@@ -1503,228 +1609,260 @@ export const MedicalCenterApp: React.FC = () => {
           )}
 
           {activeViewRole === 'ADMIN' && ['ALL', 'MANAGEMENT'].includes(adminOverviewTab) && (
-            <ManagementSection
-              language={language}
-              isDark={isDark}
-              centerName={CENTER_INFO.name[language]}
-              cardClasses={cardClasses}
-              subCardClasses={subCardClasses}
-              compactInputClasses={compactInputClasses}
-              inputClasses={inputClasses}
-              onAnnouncementsChanged={() => setAnnouncementsRefreshKey((k) => k + 1)}
-              roleLabels={ROLE_LABELS}
-              staffAccountRoles={STAFF_ACCOUNT_ROLES}
-              specialties={specialties || []}
-              activeDoctors={activeDoctorsList}
-              reportMonth={reportMonth}
-              onChangeReportMonth={setReportMonth}
-              adminReportDoctorId={adminReportDoctorId}
-              onChangeAdminReportDoctorId={setAdminReportDoctorId}
-              onDownloadSelectedReport={() => {
-                if (adminReportDoctorId === 'ALL') {
-                  return triggerMonthlyPdf({ includeAllDoctors: true });
-                }
-                const d = activeDoctorsList.find((x) => x.id === adminReportDoctorId);
-                if (d) {
-                  triggerMonthlyPdf({
-                    doctorId: d.id,
-                    doctorName: d.name[language],
-                    doctorTitle: d.title[language],
-                  });
-                }
-              }}
-              accFullNameAr={accFullNameAr}
-              onChangeAccFullNameAr={setAccFullNameAr}
-              accFullNameEn={accFullNameEn}
-              onChangeAccFullNameEn={setAccFullNameEn}
-              accUsername={accUsername}
-              onChangeAccUsername={setAccUsername}
-              accPassword={accPassword}
-              onChangeAccPassword={setAccPassword}
-              accRole={accRole}
-              onChangeAccRole={setAccRole}
-              accSpecialtyId={accSpecialtyId}
-              onChangeAccSpecialtyId={setAccSpecialtyId}
-              accPhone={accPhone}
-              onChangeAccPhone={setAccPhone}
-              accSchedule={accSchedule}
-              onChangeAccSchedule={setAccSchedule}
-              onCreateAccount={(e: React.FormEvent) => {
-                e.preventDefault();
-                if (!accUsername.trim() || !accPassword.trim()) return;
-                const cleanPhone = accPhone.trim() || '0900000000';
-                const cleanSchedule = accSchedule.trim() || 'يومياً (9 ص - 5 م)';
-                const safeName = {
-                  ar: accFullNameAr.trim() || accUsername.trim(),
-                  en: accFullNameEn.trim() || accUsername.trim(),
-                };
+            <div id="admin-management" className="scroll-mt-32">
+              <ManagementSection
+                language={language}
+                isDark={isDark}
+                centerName={CENTER_INFO.name[language]}
+                cardClasses={cardClasses}
+                subCardClasses={subCardClasses}
+                compactInputClasses={compactInputClasses}
+                inputClasses={inputClasses}
+                onAnnouncementsChanged={() => setAnnouncementsRefreshKey((k) => k + 1)}
+                onNavigateAdminSection={handleAdminSectionSelect}
+                showAnnouncementsSection={adminOverviewTab === 'ALL'}
+                focusAnnouncementsManager={false}
+                roleLabels={ROLE_LABELS}
+                staffAccountRoles={STAFF_ACCOUNT_ROLES}
+                specialties={specialties || []}
+                activeDoctors={activeDoctorsList}
+                reportMonth={reportMonth}
+                onChangeReportMonth={setReportMonth}
+                adminReportDoctorId={adminReportDoctorId}
+                onChangeAdminReportDoctorId={setAdminReportDoctorId}
+                onDownloadSelectedReport={() => {
+                  if (adminReportDoctorId === 'ALL') {
+                    return triggerMonthlyPdf({ includeAllDoctors: true });
+                  }
+                  const d = activeDoctorsList.find((x) => x.id === adminReportDoctorId);
+                  if (d) {
+                    triggerMonthlyPdf({
+                      doctorId: d.id,
+                      doctorName: d.name[language],
+                      doctorTitle: d.title[language],
+                    });
+                  }
+                }}
+                accFullNameAr={accFullNameAr}
+                onChangeAccFullNameAr={setAccFullNameAr}
+                accFullNameEn={accFullNameEn}
+                onChangeAccFullNameEn={setAccFullNameEn}
+                accUsername={accUsername}
+                onChangeAccUsername={setAccUsername}
+                accPassword={accPassword}
+                onChangeAccPassword={setAccPassword}
+                accRole={accRole}
+                onChangeAccRole={setAccRole}
+                accSpecialtyId={accSpecialtyId}
+                onChangeAccSpecialtyId={setAccSpecialtyId}
+                accPhone={accPhone}
+                onChangeAccPhone={setAccPhone}
+                accSchedule={accSchedule}
+                onChangeAccSchedule={setAccSchedule}
+                onCreateAccount={(e: React.FormEvent) => {
+                  e.preventDefault();
+                  if (!accUsername.trim() || !accPassword.trim()) return;
+                  const cleanPhone = accPhone.trim() || '0900000000';
+                  const cleanSchedule = accSchedule.trim() || 'يومياً (9 ص - 5 م)';
+                  const safeName = {
+                    ar: accFullNameAr.trim() || accUsername.trim(),
+                    en: accFullNameEn.trim() || accUsername.trim(),
+                  };
 
-                void addAccount({
-                  username: accUsername.trim(),
-                  password: accPassword.trim(),
-                  role: accRole,
-                  fullName: safeName,
-                  specialtyId: accRole === 'DOCTOR' ? accSpecialtyId : undefined,
-                  phone: cleanPhone,
-                  schedule: cleanSchedule,
-                } as never);
-
-                if (accRole !== 'DOCTOR') {
-                  addStaff({
-                    name: safeName,
+                  void addAccount({
+                    username: accUsername.trim(),
+                    password: accPassword.trim(),
                     role: accRole,
-                    specialtyId: accSpecialtyId,
-                    shift: mapShiftToEnum(cleanSchedule),
+                    fullName: safeName,
+                    specialtyId: accRole === 'DOCTOR' ? accSpecialtyId : undefined,
+                    phone: cleanPhone,
+                    schedule: cleanSchedule,
                   } as never);
-                }
 
-                setAccUsername('');
-                setAccPassword('');
-                setAccFullNameAr('');
-                setAccFullNameEn('');
-                setAccPhone('');
-              }}
-              onCreateSpecialty={handleCreateSpecialty}
-              onUpdateSpecialty={handleUpdateSpecialty}
-              onDeleteSpecialty={handleDeleteSpecialty}
-              unifiedPeopleList={unifiedPeopleList}
-              getDoctorFinancialSummary={(docId, docName) => {
-                const s = data.getDoctorFinancialSummary(docId, docName) as unknown as {
-                  income?: number;
-                  costs?: number;
-                  net?: number;
-                  totalIncomeSyp?: number;
-                  totalExpenseSyp?: number;
-                  netSyp?: number;
-                };
-                return {
-                  income: s?.income ?? s?.totalIncomeSyp ?? 0,
-                  costs: s?.costs ?? s?.totalExpenseSyp ?? 0,
-                  net: s?.net ?? s?.netSyp ?? 0,
-                };
-              }}
-              editingScheduleKey={editingScheduleKey}
-              draftScheduleValue={draftScheduleValue}
-              onChangeDraftScheduleValue={setDraftScheduleValue}
-              onStartEditSchedule={(person) => {
-                setEditingScheduleKey(person.key);
-                setDraftScheduleValue(person.schedule || '');
-              }}
-              onSaveDoctorSchedule={(person, newSched) => {
-                const next = { ...data.scheduleOverrides, [person.key]: newSched };
-                data.setScheduleOverrides(next);
-                void data.syncCollection('schedule_overrides', next);
-                if (person.accountId && ctxActions.updateAccountSchedule) {
-                  ctxActions.updateAccountSchedule(person.accountId, newSched);
-                }
-                if (person.doctorId && ctxActions.updateDoctorSchedule) {
-                  ctxActions.updateDoctorSchedule(person.doctorId, newSched);
-                }
-                if (person.staffId && ctxActions.updateStaffShift) {
-                  ctxActions.updateStaffShift(person.staffId, newSched);
-                }
-                setEditingScheduleKey(null);
-              }}
-              onSelectProfileCard={setSelectedProfileCard}
-              onDeletePerson={(person) => {
-                if (person.accountId && ctxActions.deleteAccount) {
-                  ctxActions.deleteAccount(person.accountId);
-                }
-                if (person.doctorId) {
-                  void deleteDoctor(person.doctorId);
-                }
-                if (person.staffId && ctxActions.deleteStaff) {
-                  ctxActions.deleteStaff(person.staffId);
-                }
-              }}
-            />
+                  if (accRole !== 'DOCTOR') {
+                    addStaff({
+                      name: safeName,
+                      role: accRole,
+                      specialtyId: accSpecialtyId,
+                      shift: mapShiftToEnum(cleanSchedule),
+                    } as never);
+                  }
+
+                  setAccUsername('');
+                  setAccPassword('');
+                  setAccFullNameAr('');
+                  setAccFullNameEn('');
+                  setAccPhone('');
+                }}
+                onCreateSpecialty={handleCreateSpecialty}
+                onUpdateSpecialty={handleUpdateSpecialty}
+                onDeleteSpecialty={handleDeleteSpecialty}
+                unifiedPeopleList={unifiedPeopleList}
+                getDoctorFinancialSummary={(docId, docName) => {
+                  const s = data.getDoctorFinancialSummary(docId, docName) as unknown as {
+                    income?: number;
+                    costs?: number;
+                    net?: number;
+                    totalIncomeSyp?: number;
+                    totalExpenseSyp?: number;
+                    netSyp?: number;
+                  };
+                  return {
+                    income: s?.income ?? s?.totalIncomeSyp ?? 0,
+                    costs: s?.costs ?? s?.totalExpenseSyp ?? 0,
+                    net: s?.net ?? s?.netSyp ?? 0,
+                  };
+                }}
+                editingScheduleKey={editingScheduleKey}
+                draftScheduleValue={draftScheduleValue}
+                onChangeDraftScheduleValue={setDraftScheduleValue}
+                onStartEditSchedule={(person) => {
+                  setEditingScheduleKey(person.key);
+                  setDraftScheduleValue(person.schedule || '');
+                }}
+                onSaveDoctorSchedule={(person, newSched) => {
+                  const next = { ...data.scheduleOverrides, [person.key]: newSched };
+                  data.setScheduleOverrides(next);
+                  void data.syncCollection('schedule_overrides', next);
+                  if (person.accountId && ctxActions.updateAccountSchedule) {
+                    ctxActions.updateAccountSchedule(person.accountId, newSched);
+                  }
+                  if (person.doctorId && ctxActions.updateDoctorSchedule) {
+                    ctxActions.updateDoctorSchedule(person.doctorId, newSched);
+                  }
+                  if (person.staffId && ctxActions.updateStaffShift) {
+                    ctxActions.updateStaffShift(person.staffId, newSched);
+                  }
+                  setEditingScheduleKey(null);
+                }}
+                onSelectProfileCard={setSelectedProfileCard}
+                onDeletePerson={(person) => {
+                  if (person.accountId && ctxActions.deleteAccount) {
+                    ctxActions.deleteAccount(person.accountId);
+                  }
+                  if (person.doctorId) {
+                    void deleteDoctor(person.doctorId);
+                  }
+                  if (person.staffId && ctxActions.deleteStaff) {
+                    ctxActions.deleteStaff(person.staffId);
+                  }
+                }}
+              />
+            </div>
+          )}
+
+          {activeViewRole === 'ADMIN' && adminOverviewTab === 'ANNOUNCEMENTS' && (
+            <section id="admin-announcements-manager" className={`scroll-mt-32 text-xs ${cardClasses}`}>
+              <div
+                style={burgundyBannerStyle}
+                className="flex items-center justify-between gap-2 rounded-t-2xl border-b border-[#d89aa8]/70 px-4 py-3.5 sm:px-6"
+              >
+                <h3 className="text-sm font-black text-white">
+                  {isAr
+                    ? 'إدارة الإعلانات والعروض والميزات المؤقتة'
+                    : 'Announcements, Offers & Temporary Features'}
+                </h3>
+              </div>
+              <div id="admin-announcements" className="scroll-mt-32 p-4 sm:p-6">
+                <AnnouncementsManager
+                  language={language}
+                  isDark={isDark}
+                  cardClasses={cardClasses}
+                  subCardClasses={subCardClasses}
+                  inputClasses={inputClasses}
+                  onChanged={() => setAnnouncementsRefreshKey((k) => k + 1)}
+                />
+              </div>
+            </section>
           )}
 
           {activeViewRole === 'ADMIN' && ['ALL', 'FINANCE'].includes(adminOverviewTab) && (
-            <FinanceSectionAny
-              language={language}
-              isDark={isDark}
-              cardClasses={cardClasses}
-              subCardClasses={subCardClasses}
-              compactInputClasses={compactInputClasses}
-              currencyLabel={currencyLabel}
-              reportMonth={reportMonth}
-              onChangeReportMonth={setReportMonth}
-              onDownloadAdminMonthlyReport={() => triggerMonthlyPdf({ includeAllDoctors: true })}
-              specialties={specialties || []}
-              doctors={activeDoctorsList}
-              activeDoctors={activeDoctorsList}
-              patients={patients || []}
-              finDoctorId={finDoctorId}
-              onChangeFinDoctorId={setFinDoctorId}
-              finType={finType}
-              onChangeFinType={setFinType}
-              finCurrency={finCurrency}
-              onChangeFinCurrency={setFinCurrency}
-              finPatient={finPatient}
-              onChangeFinPatient={setFinPatient}
-              finAmount={finAmount}
-              onChangeFinAmount={setFinAmount}
-              onAddFinancial={(e: React.FormEvent) => {
-                e.preventDefault();
-                const amt = Number(finAmount);
-                if (amt > 0) {
-                  const doc = activeDoctorsList.find((d) => d.id === finDoctorId);
-                  addFinancialRecord({
-                    patientName: finPatient.trim() || 'قيد مالي',
-                    specialtyName: activeSpecialty.name[language],
-                    type: finType,
-                    amount: amt,
-                    status: 'PAID',
-                    doctorId: doc?.id,
-                    doctorName: doc?.name[language],
-                  });
-                  setFinPatient('');
-                  setFinAmount('');
-                }
-              }}
-              financials={safeFinancialEntries}
-              financialRecords={safeFinancialEntries}
-              records={safeFinancialEntries}
-              entries={safeFinancialEntries}
-              transactions={safeFinancialEntries}
-              allFinancialEntries={safeFinancialEntries}
-              isShamCashOrSypRecord={data.isShamCashOrSypRecord}
-              editingFinId={editingFinId}
-              editFinStatement={editFinStatement}
-              onChangeEditFinStatement={setEditFinStatement}
-              editFinAmount={editFinAmount}
-              onChangeEditFinAmount={setEditFinAmount}
-              editFinDate={editFinDate}
-              onChangeEditFinDate={setEditFinDate}
-              onStartEditingFinancial={(entry: {
-                id?: string;
-                patientName: string;
-                amount: number;
-                date?: string;
-              }) => {
-                if (entry.id) {
-                  setEditingFinId(entry.id);
-                  setEditFinStatement(entry.patientName);
-                  setEditFinAmount(String(entry.amount));
-                  setEditFinDate(entry.date || '');
-                }
-              }}
-              onSaveEditingFinancial={(id: string) => {
-                const next = {
-                  ...data.financialEdits,
-                  [id]: {
-                    patientName: editFinStatement,
-                    amount: Number(editFinAmount) || undefined,
-                    date: editFinDate,
-                  },
-                };
-                data.setFinancialEdits(next);
-                void data.syncCollection('financial_edits', next);
-                setEditingFinId(null);
-              }}
-              onCancelEditingFinancial={() => setEditingFinId(null)}
-            />
+            <div id="admin-financials" className="scroll-mt-32">
+              <FinanceSectionAny
+                language={language}
+                isDark={isDark}
+                cardClasses={cardClasses}
+                subCardClasses={subCardClasses}
+                compactInputClasses={compactInputClasses}
+                currencyLabel={currencyLabel}
+                reportMonth={reportMonth}
+                onChangeReportMonth={setReportMonth}
+                onDownloadAdminMonthlyReport={() => triggerMonthlyPdf({ includeAllDoctors: true })}
+                specialties={specialties || []}
+                doctors={activeDoctorsList}
+                activeDoctors={activeDoctorsList}
+                patients={patients || []}
+                finDoctorId={finDoctorId}
+                onChangeFinDoctorId={setFinDoctorId}
+                finType={finType}
+                onChangeFinType={setFinType}
+                finCurrency={finCurrency}
+                onChangeFinCurrency={setFinCurrency}
+                finPatient={finPatient}
+                onChangeFinPatient={setFinPatient}
+                finAmount={finAmount}
+                onChangeFinAmount={setFinAmount}
+                onAddFinancial={(e: React.FormEvent) => {
+                  e.preventDefault();
+                  const amt = Number(finAmount);
+                  if (amt > 0) {
+                    const doc = activeDoctorsList.find((d) => d.id === finDoctorId);
+                    addFinancialRecord({
+                      patientName: finPatient.trim() || 'قيد مالي',
+                      specialtyName: activeSpecialty.name[language],
+                      type: finType,
+                      amount: amt,
+                      status: 'PAID',
+                      doctorId: doc?.id,
+                      doctorName: doc?.name[language],
+                    });
+                    setFinPatient('');
+                    setFinAmount('');
+                  }
+                }}
+                financials={safeFinancialEntries}
+                financialRecords={safeFinancialEntries}
+                records={safeFinancialEntries}
+                entries={safeFinancialEntries}
+                transactions={safeFinancialEntries}
+                allFinancialEntries={safeFinancialEntries}
+                isShamCashOrSypRecord={data.isShamCashOrSypRecord}
+                editingFinId={editingFinId}
+                editFinStatement={editFinStatement}
+                onChangeEditFinStatement={setEditFinStatement}
+                editFinAmount={editFinAmount}
+                onChangeEditFinAmount={setEditFinAmount}
+                editFinDate={editFinDate}
+                onChangeEditFinDate={setEditFinDate}
+                onStartEditingFinancial={(entry: {
+                  id?: string;
+                  patientName: string;
+                  amount: number;
+                  date?: string;
+                }) => {
+                  if (entry.id) {
+                    setEditingFinId(entry.id);
+                    setEditFinStatement(entry.patientName);
+                    setEditFinAmount(String(entry.amount));
+                    setEditFinDate(entry.date || '');
+                  }
+                }}
+                onSaveEditingFinancial={(id: string) => {
+                  const next = {
+                    ...data.financialEdits,
+                    [id]: {
+                      patientName: editFinStatement,
+                      amount: Number(editFinAmount) || undefined,
+                      date: editFinDate,
+                    },
+                  };
+                  data.setFinancialEdits(next);
+                  void data.syncCollection('financial_edits', next);
+                  setEditingFinId(null);
+                }}
+                onCancelEditingFinancial={() => setEditingFinId(null)}
+              />
+            </div>
           )}
         </main>
       </div>

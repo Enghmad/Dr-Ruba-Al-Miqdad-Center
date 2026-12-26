@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+
 import {
   Users,
   Calendar,
@@ -13,6 +14,7 @@ import {
   Check,
   X,
   Stethoscope,
+  Megaphone,
 } from 'lucide-react';
 import { AnnouncementsManager } from './AnnouncementsManager';
 
@@ -73,6 +75,9 @@ export interface ManagementSectionProps {
   compactInputClasses: string;
   inputClasses?: string;
   onAnnouncementsChanged?: () => void;
+  onNavigateAdminSection?: (sectionId: string) => void;
+  showAnnouncementsSection?: boolean;
+  focusAnnouncementsManager?: boolean;
   roleLabels: Record<'DOCTOR' | 'NURSE' | 'RECEPTIONIST', { ar: string; en: string }>;
   staffAccountRoles: ('DOCTOR' | 'NURSE' | 'RECEPTIONIST')[];
   specialties: ManagementSpecialtyOption[];
@@ -168,6 +173,8 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
   compactInputClasses,
   inputClasses,
   onAnnouncementsChanged,
+  showAnnouncementsSection = true,
+  focusAnnouncementsManager,
   roleLabels,
   staffAccountRoles,
   specialties,
@@ -210,9 +217,11 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
   const isAr = language === 'ar';
   const isDoctorRole = accRole === 'DOCTOR';
   const effectiveInputClasses = inputClasses || compactInputClasses;
+  const announcementsManagerRef = useRef<HTMLDivElement | null>(null);
 
   const [showAddSpecialty, setShowAddSpecialty] = useState(false);
   const [showManageSpecialties, setShowManageSpecialties] = useState(false);
+  const [announcementsExpanded, setAnnouncementsExpanded] = useState(true);
   const [specNameAr, setSpecNameAr] = useState('');
   const [specNameEn, setSpecNameEn] = useState('');
   const [specDescAr, setSpecDescAr] = useState('');
@@ -258,6 +267,25 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
         background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 52%, #a8324c 100%)',
         color: '#ffffff',
       };
+
+  useEffect(() => {
+    if (!showAnnouncementsSection || !focusAnnouncementsManager) return;
+    setAnnouncementsExpanded(true);
+
+    const timer = window.setTimeout(() => {
+      const target =
+        announcementsManagerRef.current ||
+        document.getElementById('admin-announcements-manager');
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const focusable = target.querySelector<HTMLElement>(
+        'input, textarea, select, button'
+      );
+      focusable?.focus({ preventScroll: true });
+    }, 100);
+
+    return () => window.clearTimeout(timer);
+  }, [showAnnouncementsSection, focusAnnouncementsManager]);
 
   const handleSubmitNewSpecialty = async () => {
     const cleanAr = specNameAr.trim();
@@ -535,11 +563,11 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
   };
 
   return (
-    <div className="space-y-4">
-      <section className={`overflow-hidden text-xs ${cardClasses}`}>
+    <div className="space-y-4 overflow-x-clip">
+      <section className={`text-xs ${cardClasses}`}>
         <div
           style={bannerStyle}
-          className={`flex flex-col gap-3 border-b px-4 py-3.5 sm:px-6 lg:flex-row lg:items-center lg:justify-between ${
+          className={`flex flex-col gap-3 rounded-t-2xl border-b px-4 py-3.5 sm:px-6 lg:flex-row lg:items-center lg:justify-between ${
             darkModeActive ? 'border-[#d89aa8]/35' : 'border-[#d89aa8]/70'
           }`}
         >
@@ -619,7 +647,11 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
         </div>
 
         <div className="p-4 sm:p-6">
-          <form onSubmit={onCreateAccount} className={`mb-6 space-y-4 p-4 sm:p-5 ${subCardClasses}`}>
+          <form
+            id="admin-users"
+            onSubmit={onCreateAccount}
+            className={`mb-6 scroll-mt-32 space-y-4 p-4 sm:p-5 ${subCardClasses}`}
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div
                 className={`flex items-center gap-2 text-xs font-black ${
@@ -706,7 +738,8 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
 
             {showAddSpecialty && (
               <div
-                className={`space-y-3 rounded-xl border p-3.5 ${
+                id="admin-specialties"
+                className={`scroll-mt-32 space-y-3 rounded-xl border p-3.5 ${
                   darkModeActive
                     ? 'border-[#d89aa8]/35 bg-[#121212]/90'
                     : 'border-[#e3a7b5] bg-[#fdf2f4]/80'
@@ -1041,7 +1074,10 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
             </button>
           </form>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div
+            id="admin-doctors"
+            className="grid scroll-mt-32 grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
+          >
             {safePeopleList.map((person) => {
               const docFin = person.isDoctor
                 ? getDoctorFinancialSummary
@@ -1237,14 +1273,79 @@ export const ManagementSection: React.FC<ManagementSectionProps> = ({
         </div>
       </section>
 
-      <AnnouncementsManager
-        language={language}
-        isDark={darkModeActive}
-        cardClasses={cardClasses}
-        subCardClasses={subCardClasses}
-        inputClasses={effectiveInputClasses}
-        onChanged={onAnnouncementsChanged}
-      />
+      {showAnnouncementsSection && (
+        <section
+          id="admin-announcements-manager"
+          ref={announcementsManagerRef}
+          className={`scroll-mt-32 text-xs ${cardClasses}`}
+        >
+          <div
+            style={bannerStyle}
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-t-2xl border-b px-4 py-3.5 sm:px-6 ${
+              darkModeActive ? 'border-[#d89aa8]/35' : 'border-[#d89aa8]/70'
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              <span
+                className={`flex h-9 w-9 items-center justify-center rounded-xl border ${
+                  darkModeActive
+                    ? 'border-[#d89aa8]/40 bg-[#a8324c]/20 text-[#f9dce2]'
+                    : 'border-white/35 bg-white/15 text-white'
+                }`}
+              >
+                <Megaphone className="h-4 w-4" />
+              </span>
+              <div>
+                <h3 className="text-sm font-black text-white">
+                  {isAr
+                    ? 'إدارة الإعلانات والعروض والميزات المؤقتة'
+                    : 'Announcements, Offers & Temporary Features'}
+                </h3>
+                <p
+                  className={`text-[11px] font-semibold ${
+                    darkModeActive ? 'text-[#f9dce2]' : 'text-[#fdf2f4]'
+                  }`}
+                >
+                  {isAr
+                    ? 'إنشاء وتعديل وحذف الإعلانات التي تظهر في واجهة المركز'
+                    : 'Create, edit & manage announcements displayed across the center'}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setAnnouncementsExpanded((prev) => !prev)}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-black transition ${
+                darkModeActive
+                  ? 'border-[#d89aa8]/45 bg-[#121212] text-[#f9dce2] hover:bg-[#240b12]'
+                  : 'bg-white text-[#4a0e1c] hover:bg-[#fdf2f4]'
+              }`}
+            >
+              {announcementsExpanded
+                ? isAr
+                  ? 'طي القسم'
+                  : 'Collapse'
+                : isAr
+                ? 'إظهار النموذج'
+                : 'Expand'}
+            </button>
+          </div>
+
+          {announcementsExpanded && (
+            <div id="admin-announcements" className="scroll-mt-32 p-4 sm:p-6">
+              <AnnouncementsManager
+                language={language}
+                isDark={darkModeActive}
+                cardClasses={cardClasses}
+                subCardClasses={subCardClasses}
+                inputClasses={effectiveInputClasses}
+                onChanged={onAnnouncementsChanged}
+              />
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 };

@@ -19,6 +19,14 @@ import {
   type AnnouncementLineStyle,
 } from './AnnouncementsSection';
 
+type ExtendedAnnouncementTheme =
+  | AnnouncementTheme
+  | 'rose'
+  | 'teal'
+  | 'navy'
+  | 'plum'
+  | 'ivory';
+
 interface AnnouncementsManagerProps {
   language: 'ar' | 'en';
   isDark?: boolean;
@@ -27,6 +35,17 @@ interface AnnouncementsManagerProps {
   inputClasses: string;
   onChanged?: () => void;
 }
+
+const VALID_THEMES: ExtendedAnnouncementTheme[] = [
+  'burgundy',
+  'gold',
+  'dark',
+  'rose',
+  'teal',
+  'navy',
+  'plum',
+  'ivory',
+];
 
 const getAdminHeaders = (): Record<string, string> => {
   let actorUsername = 'admin';
@@ -163,7 +182,7 @@ export const AnnouncementsManager: React.FC<AnnouncementsManagerProps> = ({
 
   const [boldText, setBoldText] = useState(true);
   const [textAlign, setTextAlign] = useState<AnnouncementAlign>(isAr ? 'right' : 'left');
-  const [bannerTheme, setBannerTheme] = useState<AnnouncementTheme>('burgundy');
+  const [bannerTheme, setBannerTheme] = useState<ExtendedAnnouncementTheme>('burgundy');
   const [textColor, setTextColor] = useState<AnnouncementTextColor>('white');
   const [lines, setLines] = useState<AnnouncementLineStyle[]>([]);
 
@@ -239,10 +258,9 @@ export const AnnouncementsManager: React.FC<AnnouncementsManagerProps> = ({
     setImageMaxHeight(cfg.imageMaxHeight || 'md');
     setBoldText(cfg.bold !== false);
     setTextAlign(nextAlign);
+    const rawTheme = cfg.theme as ExtendedAnnouncementTheme | undefined;
     setBannerTheme(
-      cfg.theme === 'burgundy' || cfg.theme === 'gold' || cfg.theme === 'dark'
-        ? cfg.theme
-        : 'burgundy'
+      rawTheme && VALID_THEMES.includes(rawTheme) ? rawTheme : 'burgundy'
     );
     setTextColor(
       cfg.textColor === 'white' ||
@@ -483,12 +501,17 @@ export const AnnouncementsManager: React.FC<AnnouncementsManagerProps> = ({
 
           <select
             value={bannerTheme}
-            onChange={(e) => setBannerTheme(e.target.value as AnnouncementTheme)}
+            onChange={(e) => setBannerTheme(e.target.value as ExtendedAnnouncementTheme)}
             className={inputClasses}
           >
             <option value="burgundy">{isAr ? 'خلفية عنابية' : 'Burgundy BG'}</option>
             <option value="gold">{isAr ? 'خلفية ذهبية' : 'Gold BG'}</option>
             <option value="dark">{isAr ? 'خلفية داكنة' : 'Dark BG'}</option>
+            <option value="rose">{isAr ? 'خلفية وردية ناعمة' : 'Soft Rose BG'}</option>
+            <option value="teal">{isAr ? 'خلفية زمردية طبية' : 'Medical Teal BG'}</option>
+            <option value="navy">{isAr ? 'خلفية زرقاء ملكية' : 'Royal Navy BG'}</option>
+            <option value="plum">{isAr ? 'خلفية بنفسجية هادئة' : 'Plum BG'}</option>
+            <option value="ivory">{isAr ? 'خلفية عاجية فاتحة' : 'Ivory BG'}</option>
           </select>
 
           <select

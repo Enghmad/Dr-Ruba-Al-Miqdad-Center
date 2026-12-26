@@ -1154,7 +1154,7 @@ export const MedicalCenterApp: React.FC = () => {
 
         <main
           style={{ paddingTop: `${topChromeHeight + 12}px` }}
-          className="mx-auto w-full max-w-7xl min-w-0 space-y-3 px-2.5 pb-4 sm:space-y-4 sm:px-6"
+          className="mx-auto w-full max-w-7xl min-w-0 space-y-3 px-2.5 pb-16 sm:space-y-4 sm:px-6 sm:pb-14"
         >
           {emergencyNotice && (
             <div
@@ -1868,10 +1868,10 @@ export const MedicalCenterApp: React.FC = () => {
       </div>
 
       <footer
-        className={`mt-6 border-t px-4 py-3 text-center text-[11px] font-bold ${
+        className={`fixed inset-x-0 bottom-0 z-30 border-t px-4 py-2 text-center text-[11px] font-bold backdrop-blur-xs ${
           isDark
-            ? 'border-[#262626] bg-[#121212] text-neutral-300'
-            : 'border-[#e3a7b5] bg-white text-[#4a0e1c]'
+            ? 'border-[#262626] bg-[#121212]/95 text-neutral-300'
+            : 'border-[#e3a7b5] bg-white/95 text-[#4a0e1c]'
         }`}
       >
         {CENTER_INFO.name[language]} • {JOURNEY_STEPS_ORDER.length}{' '}

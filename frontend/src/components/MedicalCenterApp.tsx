@@ -1911,27 +1911,43 @@ export const MedicalCenterApp: React.FC = () => {
         {CENTER_INFO.name[language]} • {JOURNEY_STEPS_ORDER.length}{' '}
         {isAr ? 'مراحل متابعة' : 'journey stages'}
       </footer>
-
       <aside
         aria-label={isAr ? 'معلومات وروابط التواصل' : 'Contact & Social Links'}
-        className={`fixed top-1/2 -translate-y-1/2 z-40 hidden sm:flex flex-col items-center gap-2.5 ${
-          isAr ? 'right-2.5' : 'left-2.5'
+        className={`fixed z-40 flex items-center gap-2.5 rounded-2xl bg-white/90 px-3 py-2 shadow-lg backdrop-blur border border-black/10 bottom-3 left-1/2 -translate-x-1/2 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:translate-x-0 sm:flex-col sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none sm:backdrop-blur-none ${
+          isAr ? 'sm:right-2.5 sm:left-auto' : 'sm:left-2.5 sm:right-auto'
         }`}
+        style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}
       >
-        {dockItems.map((item) => (
-          <a
-            key={item.key}
-            href={item.href}
-            target={item.external ? '_blank' : undefined}
-            rel={item.external ? 'noreferrer noopener' : undefined}
-            title={item.label}
-            aria-label={item.label}
-            className={`flex h-11 w-11 items-center justify-center rounded-2xl shadow-lg transition-transform duration-150 hover:scale-115 active:scale-95 ${item.bgClass}`}
-          >
-            {item.content}
-          </a>
-        ))}
+        {dockItems.map((item) => {
+          const fallbackColors: Record<string, string> = {
+            center: 'bg-[#f7f5f0] text-[#4a0e1c]',
+            phone: 'bg-[#0f766e] text-white',
+            whatsapp: 'bg-[#25d366] text-white',
+            email: 'bg-[#7f1d32] text-white',
+            instagram: 'bg-gradient-to-tr from-[#f58529] via-[#dd2a7b] to-[#8134af] text-white',
+            facebook: 'bg-[#1877f2] text-white',
+          };
+
+          return (
+            <a
+              key={item.key}
+              href={item.href}
+              target={item.external ? '_blank' : undefined}
+              rel={item.external ? 'noreferrer noopener' : undefined}
+              title={item.label}
+              aria-label={item.label}
+              className={`flex h-11 w-11 items-center justify-center rounded-2xl shadow-lg transition-transform hover:scale-105 active:scale-95 ${
+                item.bgClass || fallbackColors[item.key] || 'bg-white text-[#4a0e1c]'
+              }`}
+            >
+              {item.content}
+            </a>
+          );
+        })}
       </aside>
+
+           
+
 
       {selectedReportPatient && (
         <PatientJourneyModalAny

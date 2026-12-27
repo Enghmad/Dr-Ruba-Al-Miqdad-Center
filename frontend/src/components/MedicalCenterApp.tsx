@@ -420,12 +420,13 @@ export const MedicalCenterApp: React.FC = () => {
     });
   };
 
-  const { showExitConfirm, cancelExit, confirmExit } = useBackNavigation({
+    useBackNavigation({
     currentScreenKey,
     canGoBackInApp,
     onStepBack: handleStepBack,
     onConfirmExit: handleLogoutEverywhere,
   });
+
 
   const [adminOverviewTab, setAdminOverviewTab] = useState<AdminOverviewTab>('ALL');
   const [activeStickySectionId, setActiveStickySectionId] = useState<string>('admin-all');
@@ -998,54 +999,11 @@ export const MedicalCenterApp: React.FC = () => {
     color: '#ffffff',
   };
 
-  const burgundyBtnStyle: React.CSSProperties = {
-    background: 'linear-gradient(90deg, #4a0e1c 0%, #7f1d32 55%, #a8324c 100%)',
-    color: '#ffffff',
-  };
 
-  const exitConfirmModal = showExitConfirm ? (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
-      <div
-        dir={isAr ? 'rtl' : 'ltr'}
-        className={`w-full max-w-sm p-5 text-center ${cardClasses}`}
-      >
-        <h3 className="text-base font-black">{isAr ? 'تنبيه الخروج' : 'Exit Confirmation'}</h3>
-        <p className="mt-2 text-xs font-bold opacity-90">
-          {isAr ? 'هل تريد الخروج من الموقع؟' : 'Do you want to exit the site?'}
-        </p>
-        <div className="mt-5 flex items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={confirmExit}
-            style={burgundyBtnStyle}
-            className="flex-1 rounded-xl px-4 py-2 text-xs font-black hover:brightness-105 transition"
-          >
-            {isAr ? 'نعم' : 'Yes'}
-          </button>
-          <button
-            type="button"
-            onClick={cancelExit}
-            className={`flex-1 rounded-xl border px-4 py-2 text-xs font-black transition ${
-              isDark
-                ? 'border-[#3a3a3a] bg-[#1a1a1a] text-white hover:bg-[#242424]'
-                : 'border-slate-300 bg-white text-black hover:bg-slate-100'
-            }`}
-          >
-            {isAr ? 'لا' : 'No'}
-          </button>
-        </div>
-      </div>
-    </div>
-  ) : null;
-
-  if (!session) {
-    return (
-      <>
-        <WelcomeGate isDark={isDark} onToggleTheme={toggleTheme} />
-        {exitConfirmModal}
-      </>
-    );
+    if (!session) {
+    return <WelcomeGate isDark={isDark} onToggleTheme={toggleTheme} />;
   }
+
 
   const sessionDisplayName = getSessionDisplayName(isAr ? 'مستخدم' : 'User');
 
@@ -1914,8 +1872,6 @@ export const MedicalCenterApp: React.FC = () => {
           onClose={() => setSelectedProfileCard(null)}
         />
       )}
-
-      {exitConfirmModal}
     </div>
   );
 };

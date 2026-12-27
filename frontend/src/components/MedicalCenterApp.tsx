@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { BellRing, X, Timer } from 'lucide-react';
+import { BellRing, X, Timer, Phone, Mail } from 'lucide-react';
 import type { UserRole, Patient } from '../types/medical';
 import { useMedical } from '../context/MedicalContext';
 import { useMedicalCenterData, parseDoctorSlots } from '../hooks/useMedicalCenterData';
@@ -35,6 +35,7 @@ import {
   DEPOSIT_AMOUNT_SYP,
 } from '../constants/medicalCenterConstants';
 
+const CENTER_LOGO_IMG = '/center.png';
 const NOTIFICATION_TTL_MS = 60 * 1000;
 const THEME_STORAGE_KEY = 'mc_theme_mode';
 const SCREEN_HISTORY_KEY = 'mc_screen_history';
@@ -420,13 +421,12 @@ export const MedicalCenterApp: React.FC = () => {
     });
   };
 
-    useBackNavigation({
+  useBackNavigation({
     currentScreenKey,
     canGoBackInApp,
     onStepBack: handleStepBack,
     onConfirmExit: handleLogoutEverywhere,
   });
-
 
   const [adminOverviewTab, setAdminOverviewTab] = useState<AdminOverviewTab>('ALL');
   const [activeStickySectionId, setActiveStickySectionId] = useState<string>('admin-all');
@@ -999,11 +999,9 @@ export const MedicalCenterApp: React.FC = () => {
     color: '#ffffff',
   };
 
-
-    if (!session) {
+  if (!session) {
     return <WelcomeGate isDark={isDark} onToggleTheme={toggleTheme} />;
   }
-
 
   const sessionDisplayName = getSessionDisplayName(isAr ? 'مستخدم' : 'User');
 
@@ -1051,8 +1049,86 @@ export const MedicalCenterApp: React.FC = () => {
     ? financials
     : [];
 
+  const dockItems = [
+    {
+      key: 'center',
+      label: CENTER_INFO.name[language],
+      href: '#top',
+      external: false,
+      bgClass: 'bg-white ring-2 ring-[#a8324c]/70',
+      content: (
+        <img
+          src={CENTER_LOGO_IMG}
+          alt={CENTER_INFO.name[language]}
+          className="h-7 w-7 object-contain"
+        />
+      ),
+    },
+    {
+      key: 'phone',
+      label: isAr ? 'اتصال' : 'Call',
+      href: 'tel:0991343556',
+      external: false,
+      bgClass: 'bg-[#0ea5e9] text-white',
+      content: <Phone className="h-4 w-4" />,
+    },
+    {
+      key: 'whatsapp',
+      label: isAr ? 'واتساب' : 'WhatsApp',
+      href: 'https://wa.me/963991343556',
+      external: true,
+      bgClass: 'bg-[#25d366] text-white',
+      content: (
+        <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+          <path d="M12 2a10 10 0 0 0-8.6 15l-1.2 4.4 4.5-1.2A10 10 0 1 0 12 2zm5.5 14.3c-.2.6-1.3 1.2-1.8 1.3-.5.1-1.1.1-1.8-.1-.4-.1-.9-.3-1.6-.6-2.8-1.2-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8 0-1.3.7-2 1-2.3.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.4.2.5.8 1.8.8 1.9.1.1.1.3 0 .5-.1.2-.2.3-.3.5l-.5.6c-.2.2-.3.4-.1.7.2.3.9 1.5 2 2.4 1.4 1.2 2.5 1.6 2.9 1.8.3.1.5.1.7-.1.2-.2.8-.9 1-1.2.2-.3.4-.2.7-.1.3.1 1.8.9 2.1 1 .3.1.5.2.6.3.1.2.1.8-.1 1.4z" />
+        </svg>
+      ),
+    },
+    {
+      key: 'email',
+      label: isAr ? 'بريد' : 'Email',
+      href: 'mailto:dr_ruba_center@gmail.com',
+      external: false,
+      bgClass: 'bg-[#ea4335] text-white',
+      content: <Mail className="h-4 w-4" />,
+    },
+    {
+      key: 'instagram',
+      label: isAr ? 'إنستغرام' : 'Instagram',
+      href: 'https://www.instagram.com/drrubaalmokdad?bqrl=MWE3MW9zdXN3M3UycQ==',
+      external: true,
+      bgClass: 'bg-gradient-to-tr from-[#f58529] via-[#dd2a7b] to-[#8134af] text-white',
+      content: (
+        <svg
+          viewBox="0 0 24 24"
+          className="h-4 w-4 stroke-current"
+          fill="none"
+          strokeWidth="2.1"
+          aria-hidden="true"
+        >
+          <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
+          <circle cx="12" cy="12" r="3.8" />
+          <circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none" />
+        </svg>
+      ),
+    },
+    {
+      key: 'facebook',
+      label: isAr ? 'فيسبوك' : 'Facebook',
+      href: 'https://www.facebook.com/share/1A4wuVUJRi/',
+      external: true,
+      bgClass: 'bg-[#1877f2] text-white',
+      content: (
+        <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+          <path d="M13.5 22v-8.2h2.7l.4-3.2h-3.1V8.5c0-.9.3-1.6 1.6-1.6h1.7V4.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.3H8v3.2h2.8V22h2.7z" />
+        </svg>
+      ),
+    },
+  ];
+
   return (
     <div
+      id="top"
       dir={isAr ? 'rtl' : 'ltr'}
       className={`min-h-screen overflow-x-clip flex flex-col justify-between transition-colors duration-200 ${
         isEmergency
@@ -1112,7 +1188,7 @@ export const MedicalCenterApp: React.FC = () => {
 
         <main
           style={{ paddingTop: `${topChromeHeight + 12}px` }}
-          className="mx-auto w-full max-w-7xl min-w-0 space-y-3 px-2.5 pb-16 sm:space-y-4 sm:px-6 sm:pb-14"
+          className="mx-auto w-full max-w-7xl min-w-0 space-y-3 px-2.5 pb-16 sm:space-y-4 sm:px-14 sm:pb-14"
         >
           {emergencyNotice && (
             <div
@@ -1835,6 +1911,27 @@ export const MedicalCenterApp: React.FC = () => {
         {CENTER_INFO.name[language]} • {JOURNEY_STEPS_ORDER.length}{' '}
         {isAr ? 'مراحل متابعة' : 'journey stages'}
       </footer>
+
+      <aside
+        aria-label={isAr ? 'معلومات وروابط التواصل' : 'Contact & Social Links'}
+        className={`fixed top-1/2 -translate-y-1/2 z-40 hidden sm:flex flex-col items-center gap-2.5 ${
+          isAr ? 'right-2.5' : 'left-2.5'
+        }`}
+      >
+        {dockItems.map((item) => (
+          <a
+            key={item.key}
+            href={item.href}
+            target={item.external ? '_blank' : undefined}
+            rel={item.external ? 'noreferrer noopener' : undefined}
+            title={item.label}
+            aria-label={item.label}
+            className={`flex h-11 w-11 items-center justify-center rounded-2xl shadow-lg transition-transform duration-150 hover:scale-115 active:scale-95 ${item.bgClass}`}
+          >
+            {item.content}
+          </a>
+        ))}
+      </aside>
 
       {selectedReportPatient && (
         <PatientJourneyModalAny
